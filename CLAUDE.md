@@ -54,7 +54,7 @@ just upgrade             # Same, but resolves to latest versions first
 just lock                # Rewrite pyproject.toml pins from the resolved lock file
 just check-deps          # Fail if any dependency is unpinned
 just configure           # Point config/pyproject.toml at the current repo and branch
-just renovate-test       # Dry-run renovate against tests/renovate (needs npx and a GitHub token)
+just renovate-test       # Dry-run renovate against tests/renovate (needs docker or podman, and a GitHub token)
 ```
 
 Use `just`. **`make` is deprecated** — see [Make Deprecation](#make-deprecation).
@@ -244,6 +244,18 @@ reasons:
 `just renovate-test` does not cover this. The `local` platform never writes branches,
 so the bump is only observable on a real platform.
 
+### One Minor/Patch PR, One PR per Major
+
+The preset puts every minor and patch update, from all three managers, in a single
+`dependencies` group titled `Update dependencies`. Each major update keeps its own PR,
+titled `Update dependency <name> to v<major>`. The titles carry no prefix:
+`semanticCommits: disabled` stops Renovate from adding `chore(deps):` in repositories
+whose history looks like conventional commits. This was verified against a local Gitea
+copy with the `ansible` lines downgraded and `kubernetes` held one major back. One
+grouped PR carried devbox, python (all three `ansible` lines on their own lines) and the
+test collection pins; a separate PR carried the `kubernetes` major. Each PR bumped
+`galaxy.yml` once, and `uv.lock --check` passed for both.
+
 ### Devbox Pins Stop at the Root `devbox.json`
 
 The root `devbox.json` pins exact versions so Renovate can bump them, and Renovate
@@ -273,9 +285,10 @@ repository-local `renovate.json`, which is never shipped downstream, holds the s
   majors, falls back to the 3.11 floor and is frozen rather than broken. Re-cutting
   the split means updating these rules and `tests/renovate/python/pyproject.toml`.
 - With `uv.lock` present, every `ansible` line reports the first locked entry (12.x)
-  as its current version. The newer lines then look like majors and would land in
-  separate PRs that each rewrite `uv.lock`, so the whole split is grouped with
-  `separateMajorMinor: false`.
+  as its current version. The newer lines then look like majors and would leave the
+  preset's combined minor/patch `dependencies` group for PRs of their own, each
+  rewriting `uv.lock`. So the whole split is pinned into that group with
+  `separateMajorMinor: false`, a genuine major included.
 
 Renovate rewrites `"ansible==14.0.0 ; python..."` as `"ansible==14.7.0; python..."`,
 losing the space before `;`. This is cosmetic: `check-deps` passes, and the next
@@ -287,7 +300,17 @@ local Gitea copy of this repository, where `uv lock --check` passed on the PR br
 stays on 2.19. Stripping the constraints makes it fail with 12 → 15.1.0, 14 → 15.1.0,
 and `ansible-core` → 2.22.1.
 
-`just renovate-test` runs on Renovate's `local` platform, which needs two workarounds.
+`just renovate-test` runs the same `ghcr.io/renovatebot/renovate` image the scheduled
+workflow uses, not `npx renovate@<version>`. An npx install pins Renovate itself but
+resolves its dependency tree from npm on every run. On PR #112 that broke CI on an
+unchanged Renovate: an AWS SDK release that was still being published required
+`@aws-sdk/credential-provider-login@^3.973.3` four minutes before that version
+existed. The image's tree is fixed when it is published. Docker is used when present,
+otherwise Podman, and `CONTAINER_RUNTIME` overrides the choice. Both were verified
+rootless against a read-only mount. The image runs as uid 12021, so the recipe sets
+`safe.directory` through `GIT_CONFIG_*` for a repository it does not own.
+
+It runs on Renovate's `local` platform, which needs two workarounds.
 Renovate finds package files with `git ls-files`, so the recipe copies the fixture into
 a throwaway repository and commits it; run in place, untracked files give "Found 0
 package file(s)" and the recipe would pass having checked nothing. It also needs a

@@ -87,6 +87,11 @@ actionlint:
 
 # Keep in step with renovate-version in .github/workflows/renovate.yml
 RENOVATE_VERSION := "45.32.4"
+# The image the scheduled workflow runs; unlike an npx install, its dependency tree is
+# fixed at publish time, so an upstream npm release cannot break the test
+RENOVATE_IMAGE := "ghcr.io/renovatebot/renovate:" + RENOVATE_VERSION
+# docker when installed, else podman; either works rootless against a read-only mount
+CONTAINER_RUNTIME := env_var_or_default("CONTAINER_RUNTIME", `command -v docker >/dev/null 2>&1 && echo docker || echo podman`)
 
 # Dry-run renovate against tests/renovate; fail unless every stale pin resolves an update
 # that respects the python split
@@ -107,11 +112,17 @@ renovate-test:
     git -C "${WORKDIR}/repo" init -q
     git -C "${WORKDIR}/repo" add -A
     git -C "${WORKDIR}/repo" -c user.name=renovate-test -c user.email=renovate-test@localhost commit -qm fixture
-    if ! (cd "${WORKDIR}/repo" && \
-        RENOVATE_CONFIG_FILE="{{justfile_directory()}}/renovate/ansible.json" \
-        LOG_LEVEL=debug LOG_FORMAT=json \
-        npx --yes "renovate@{{RENOVATE_VERSION}}" \
-            --platform=local --dry-run=lookup --onboarding=false --require-config=optional) \
+    # The image runs as its own uid, so git must be told to trust a repository owned by
+    # another user; GIT_CONFIG_* sets that without touching any config file
+    if ! {{CONTAINER_RUNTIME}} run --rm \
+        --volume "${WORKDIR}/repo:/usr/src/app:ro" \
+        --volume "{{justfile_directory()}}/renovate/ansible.json:/config/ansible.json:ro" \
+        --env RENOVATE_CONFIG_FILE=/config/ansible.json \
+        --env GITHUB_COM_TOKEN \
+        --env LOG_LEVEL=debug --env LOG_FORMAT=json \
+        --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env 'GIT_CONFIG_VALUE_0=*' \
+        "{{RENOVATE_IMAGE}}" \
+        --platform=local --dry-run=lookup --onboarding=false --require-config=optional \
         > "${WORKDIR}/renovate.log" 2>&1; then
         tail -n 50 "${WORKDIR}/renovate.log"
         exit 1

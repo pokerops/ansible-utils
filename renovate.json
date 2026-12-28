@@ -47,14 +47,14 @@
       }
     },
     {
-      "description": "With uv.lock present every ansible line reports the first locked entry as its current version, so the newer lines look like majors and would land in separate PRs, each rewriting uv.lock. Keep the whole split in the python group.",
+      "description": "With uv.lock present every ansible line reports the first locked entry as its current version, so the newer lines look like majors and would leave the combined minor/patch group for PRs of their own, each rewriting uv.lock. Keep the whole split in the preset's dependencies group, a real major included.",
       "matchManagers": [
         "pep621"
       ],
       "matchPackageNames": [
         "ansible"
       ],
-      "groupName": "python dependencies",
+      "groupName": "dependencies",
       "separateMajorMinor": false
     }
   ],
