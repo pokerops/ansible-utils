@@ -5,7 +5,7 @@ collections:
     type: dir
   - name: https://github.com/ansible-collections/community.general.git
     type: git
-    version: 14.0.1
+    version: 14.1.0
   - name: https://github.com/ansible-collections/ansible.posix.git
     type: git
-    version: 2.2.1
+    version: 2.2.2
