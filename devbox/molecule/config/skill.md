@@ -259,6 +259,8 @@ Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `deps: Update ansible dependencies` PR, and each major bump gets its own PR. It skips
 bare Galaxy names and `"*"` constraints, so a dependency left in that form is not
 updated at all. To trigger a run right away, use the workflow's _Run workflow_ button.
+Every Renovate PR in a collection repo also raises the patch version in `galaxy.yml`,
+so it passes the `version-check` gate as is. Do not bump it a second time by hand.
 
 Collections that ship in the pinned `ansible` pip package (`community.general`,
 `ansible.posix`, `kubernetes.core`, …) are already on the path through the

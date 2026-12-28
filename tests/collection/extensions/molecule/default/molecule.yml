@@ -13,6 +13,8 @@ ansible:
       host_key_checking: false
       verbosity: 1
       deprecation_warnings: false
+      stdout_callback: community.general.oneline
+      callbacks_enabled: ansible.posix.profile_tasks
     ssh_connection:
       pipelining: true
   env:
