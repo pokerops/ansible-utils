@@ -29,6 +29,7 @@
     "{{.Virtenv}}/.ansible-lint.yml": "config/.ansible-lint.yml",
     "{{.Virtenv}}/action_all_lint.yml": "config/lint.yml",
     "{{.Virtenv}}/action_all_release.yml": "config/release.yml",
+    "{{.Virtenv}}/action_all_renovate.yml": "config/renovate.yml",
     "{{.Virtenv}}/action_collection_build.yml": "config/build.yml",
     "{{.Virtenv}}/action_collection_version.yml": "config/version.yml",
     "{{.Virtenv}}/action_role_molecule.yml": "config/molecule.yml",

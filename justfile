@@ -84,3 +84,75 @@ configure:
 
 actionlint:
   actionlint
+
+# Keep in step with renovate-version in .github/workflows/renovate.yml
+RENOVATE_VERSION := "45.32.4"
+
+# Dry-run renovate against tests/renovate; fail unless every stale pin resolves an update
+# that respects the python split
+renovate-test:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # github.com collections are skipped as github-token-required without a token,
+    # before the preset's git-tags override gets a chance to apply
+    export GITHUB_COM_TOKEN="${GITHUB_COM_TOKEN:-${GH_TOKEN:-$(gh auth token)}}"
+    WORKDIR=$(mktemp -d)
+    trap 'rm -rf "${WORKDIR}"' EXIT
+    # Renovate lists package files with git ls-files, so the fixture has to be
+    # committed in a repository of its own; untracked files are invisible to it.
+    # This repository's renovate.json rides along so the python split rules apply.
+    mkdir -p "${WORKDIR}/repo"
+    cp -a tests/renovate/. "${WORKDIR}/repo/"
+    cp renovate.json "${WORKDIR}/repo/"
+    git -C "${WORKDIR}/repo" init -q
+    git -C "${WORKDIR}/repo" add -A
+    git -C "${WORKDIR}/repo" -c user.name=renovate-test -c user.email=renovate-test@localhost commit -qm fixture
+    if ! (cd "${WORKDIR}/repo" && \
+        RENOVATE_CONFIG_FILE="{{justfile_directory()}}/renovate/ansible.json" \
+        LOG_LEVEL=debug LOG_FORMAT=json \
+        npx --yes "renovate@{{RENOVATE_VERSION}}" \
+            --platform=local --dry-run=lookup --onboarding=false --require-config=optional) \
+        > "${WORKDIR}/renovate.log" 2>&1; then
+        tail -n 50 "${WORKDIR}/renovate.log"
+        exit 1
+    fi
+    # One row per pinned dependency; dir collections, devbox "latest" and
+    # requires-python are skipped by design and must stay out of the count
+    RESULTS=$(grep '^{' "${WORKDIR}/renovate.log" | jq -r '
+        select(.msg == "packageFiles with updates")
+        | .config | to_entries[] | .key as $manager
+        | .value[] | .packageFile as $file
+        | .deps[]
+        | select(.skipReason != "unsupported" and .skipReason != "disabled")
+        | [$manager, $file, .depName, (.currentValue | rtrimstr(" ")),
+           ((.updates // []) | map(.newValue) | join(",")), (.skipReason // "")]
+        | @tsv')
+    printf '%s\n' "${RESULTS}" | column -t -s $'\t'
+    EXPECTED=$(( $(cat tests/renovate/*.yml | grep -cE '^[[:space:]]+version:') \
+        + $(jq '[.packages[] | select(. != "latest")] | length' tests/renovate/devbox/devbox.json) \
+        + $(grep -cE '^[[:space:]]+"[^"]+==' tests/renovate/python/pyproject.toml) ))
+    FOUND=$(printf '%s\n' "${RESULTS}" | grep -c . || true)
+    if [ "${FOUND}" -ne "${EXPECTED}" ]; then
+        echo "Renovate extracted ${FOUND} pinned dependencies, fixtures pin ${EXPECTED}"
+        exit 1
+    fi
+    STALE=$(printf '%s\n' "${RESULTS}" | awk -F'\t' '$5 == ""' || true)
+    if [ -n "${STALE}" ]; then
+        echo "Renovate proposed no update for:"
+        printf '%s\n' "${STALE}"
+        exit 1
+    fi
+    # Each ansible line must stay on its own major, the newest its python marker
+    # supports, and ansible-core must stay on 2.19, the last line supporting 3.11
+    CROSSED=$(printf '%s\n' "${RESULTS}" | awk -F'\t' '
+        $1 == "pep621" && $3 == "ansible" {
+            split($4, cur, "."); n = split($5, new, ",")
+            for (i = 1; i <= n; i++) { split(new[i], v, "."); if (v[1] != cur[1]) print }
+        }
+        $1 == "pep621" && $3 == "ansible-core" && $5 !~ /^==2\.19\./ { print }')
+    if [ -n "${CROSSED}" ]; then
+        echo "Renovate proposed an update outside its python line:"
+        printf '%s\n' "${CROSSED}"
+        exit 1
+    fi
+    echo "All ${EXPECTED} pinned dependencies resolved an update within their python line"

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Ansible role and collection tags resolved from git rather than Galaxy, plus devbox packages and python dependencies",
+  "enabledManagers": [
+    "ansible-galaxy",
+    "devbox",
+    "pep621"
+  ],
+  "ansible-galaxy": {
+    "managerFilePatterns": [
+      "/(^|/)(galaxy|requirements|roles)(\\.ansible)?\\.ya?ml$/"
+    ]
+  },
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 5,
+  "labels": [
+    "dependencies"
+  ],
+  "commitMessagePrefix": "deps:",
+  "packageRules": [
+    {
+      "description": "Git-sourced collections on github.com are extracted as github-tags with the full clone URL as packageName, which that datasource cannot resolve and reports as no-result; git-tags takes the URL as-is, matching how roles are already looked up",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "matchDatasources": [
+        "github-tags"
+      ],
+      "overrideDatasource": "git-tags"
+    },
+    {
+      "description": "One PR per run for every non-major role and collection bump",
+      "matchManagers": [
+        "ansible-galaxy"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "ansible dependencies"
+    },
+    {
+      "description": "Packages left on latest float with devbox.lock; renovate would replace latest with a fixed version",
+      "matchManagers": [
+        "devbox"
+      ],
+      "matchCurrentValue": "latest",
+      "enabled": false
+    },
+    {
+      "description": "requires-python is a support decision, not a version bump",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "requires-python"
+      ],
+      "enabled": false
+    },
+    {
+      "matchManagers": [
+        "devbox"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "devbox packages"
+    },
+    {
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "python dependencies"
+    }
+  ]
+}

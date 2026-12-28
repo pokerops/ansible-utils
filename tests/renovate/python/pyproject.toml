@@ -1,0 +1,13 @@
+# Fixture for `just renovate-test`, mirroring the root pyproject.toml python split.
+# Each ansible line must stay on the newest release its python marker supports, and
+# ansible-core (which drops 3.11 at 2.20) must stay on 2.19.
+[project]
+name = "renovate-fixture"
+version = "0.0.0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "ansible==12.0.0 ; python_full_version < '3.12'",
+  "ansible==14.0.0 ; python_full_version == '3.12.*'",
+  "ansible==15.0.0 ; python_full_version >= '3.13'",
+  "ansible-core==2.19.0",
+]

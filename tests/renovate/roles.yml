@@ -1,0 +1,8 @@
+---
+roles:
+  - name: rke2
+    src: https://github.com/lablabs/ansible-role-rke2.git
+    version: 1.53.1
+  - name: update
+    src: https://github.com/robertdebock/ansible-role-update.git
+    version: 3.1.0

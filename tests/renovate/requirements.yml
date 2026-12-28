@@ -1,0 +1,19 @@
+---
+# Fixture for `just renovate-test`: deliberately stale pins that renovate must bump.
+# Never install from this file; it exists only to exercise extraction and lookup.
+collections:
+  - name: pokerops.renovate
+    source: .
+    type: dir
+  - name: https://github.com/nephelaiio/ansible-collection-plugins.git
+    type: git
+    version: 0.1.5
+  - name: git+https://github.com/nephelaiio/ansible-collection-consul.git
+    version: 0.4.3
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: v6.0.3
+roles:
+  - name: mongodb_repo
+    src: https://github.com/nephelaiio/ansible-role-mongodb-repo.git
+    version: 0.1.6

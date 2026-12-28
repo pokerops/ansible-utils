@@ -28,6 +28,25 @@ jobs:
           run: "just ${{matrix.target}}"
           cache: "false"
 
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the codebase
+        uses: actions/checkout@v7
+
+      - name: Set up node
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install just
+        run: sudo apt-get update && sudo apt-get install -y just jq yq
+
+      - name: Run just renovate-test
+        run: just renovate-test
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   build:
     runs-on: ubuntu-latest
     strategy:

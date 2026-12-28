@@ -1,0 +1,47 @@
+---
+name: renovate
+on:
+  workflow_call:
+    secrets:
+      RENOVATE_TOKEN:
+        description: >-
+          PAT or GitHub App token. Falls back to GITHUB_TOKEN, whose pull requests do
+          not trigger the pull_request workflows that gate them.
+        required: false
+  # Direct triggers serve this repository's own dependencies only; consuming
+  # repositories schedule through the workflow_call from their installed template
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency:
+  group: ${{ github.workflow }}-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      # Repository options come from the renovate/ansible preset in this repository;
+      # a consuming repository may still add its own renovate.json on top.
+      - name: Write renovate configuration
+        run: |
+          cat > "${RUNNER_TEMP}/renovate.json" <<EOF
+          {
+            "repositories": ["${GITHUB_REPOSITORY}"],
+            "onboarding": false,
+            "requireConfig": "optional",
+            "platformCommit": "enabled",
+            "gitAuthor": "github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>",
+            "extends": ["github>pokerops/ansible-utils//renovate/ansible"]
+          }
+          EOF
+
+      - name: Run renovate
+        uses: renovatebot/github-action@v48.0.2
+        with:
+          # Keep in step with RENOVATE_VERSION in the root justfile
+          renovate-version: 45.32.4
+          configurationFile: ${{ runner.temp }}/renovate.json
+          token: ${{ secrets.RENOVATE_TOKEN || github.token }}
