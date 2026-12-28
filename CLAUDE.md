@@ -54,7 +54,7 @@ just upgrade             # Same, but resolves to latest versions first
 just lock                # Rewrite pyproject.toml pins from the resolved lock file
 just check-deps          # Fail if any dependency is unpinned
 just configure           # Point config/pyproject.toml at the current repo and branch
-just renovate-test       # Dry-run renovate against tests/renovate (needs npx and a GitHub token)
+just renovate-test       # Dry-run renovate against tests/renovate (needs docker or podman, and a GitHub token)
 ```
 
 Use `just`. **`make` is deprecated** — see [Make Deprecation](#make-deprecation).
@@ -300,7 +300,17 @@ local Gitea copy of this repository, where `uv lock --check` passed on the PR br
 stays on 2.19. Stripping the constraints makes it fail with 12 → 15.1.0, 14 → 15.1.0,
 and `ansible-core` → 2.22.1.
 
-`just renovate-test` runs on Renovate's `local` platform, which needs two workarounds.
+`just renovate-test` runs the same `ghcr.io/renovatebot/renovate` image the scheduled
+workflow uses, not `npx renovate@<version>`. An npx install pins Renovate itself but
+resolves its dependency tree from npm on every run. On PR #112 that broke CI on an
+unchanged Renovate: an AWS SDK release that was still being published required
+`@aws-sdk/credential-provider-login@^3.973.3` four minutes before that version
+existed. The image's tree is fixed when it is published. Docker is used when present,
+otherwise Podman, and `CONTAINER_RUNTIME` overrides the choice. Both were verified
+rootless against a read-only mount. The image runs as uid 12021, so the recipe sets
+`safe.directory` through `GIT_CONFIG_*` for a repository it does not own.
+
+It runs on Renovate's `local` platform, which needs two workarounds.
 Renovate finds package files with `git ls-files`, so the recipe copies the fixture into
 a throwaway repository and commits it; run in place, untracked files give "Found 0
 package file(s)" and the recipe would pass having checked nothing. It also needs a
