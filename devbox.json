@@ -7,7 +7,7 @@
     "CLAUDE_CONFIG_DIR": "$DEVBOX_PROJECT_ROOT/.claude"
   },
   "packages": {
-    "just": "1.58.0",
+    "just": "1.60.0",
     "tomlq": "0.2.2",
     "jq": "1.8.2",
     "actionlint": "1.7.12"
