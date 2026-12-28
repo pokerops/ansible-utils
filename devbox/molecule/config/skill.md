@@ -259,15 +259,20 @@ Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `deps: Update ansible dependencies` PR, and each major bump gets its own PR. It skips
 bare Galaxy names and `"*"` constraints, so a dependency left in that form is not
 updated at all. To trigger a run right away, use the workflow's _Run workflow_ button.
+Every Renovate PR in a collection repo also raises the patch version in `galaxy.yml`,
+so it passes the `version-check` gate as is. Do not bump it a second time by hand.
 
 Collections that ship in the pinned `ansible` pip package (`community.general`,
 `ansible.posix`, `kubernetes.core`, …) are already on the path through the
 toolchain. Add them to `requirements.yml` only when this repo needs a newer version
 than the bundled one, and then as a git pin.
 
-An install avoids Galaxy only when every collection in the _transitive_ closure is a
-git entry in the same file or bundled with `ansible`. A Galaxy-name dependency in an
-upstream collection's `galaxy.yml` still triggers a Galaxy lookup.
+`just requirements` avoids Galaxy as long as every collection in the _transitive_
+closure is either a git entry in the same file or already bundled with `ansible`.
+Galaxy is still contacted for a dependency, declared in an upstream collection's
+`galaxy.yml`, that is neither of those; add it to `requirements.yml` as a git pin.
+A Galaxy-name entry in this repo's own `galaxy.yml` `dependencies` also triggers a
+lookup.
 
 ## Extending the wrappers
 

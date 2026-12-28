@@ -202,6 +202,48 @@ Three things in `renovate/ansible.json` must not be removed:
   proposes swapping it for a fixed one (`just@latest` → `0.11.2` as a "minor"), so
   `latest` entries are disabled and keep floating with `devbox.lock`.
 
+### `requirements` Installs With `--force`, Never `--force-with-deps`
+
+`--force-with-deps` re-resolves every transitive dependency from Galaxy, even one the
+`ansible` package already bundles. That turns a fully git-pinned `requirements.yml`
+back into a Galaxy dependency. PR #108 hit this: a git-pinned community.general pulls
+in `community.library_inventory_filtering_v1`, and `build` failed with a 503 while
+Galaxy was down. `--force` reinstalls everything listed and reuses dependencies that
+are already present. Only a transitive dependency that is neither bundled nor listed
+still reaches Galaxy. `deploy` keeps `--force-with-deps`, because installing the
+built collection with its `galaxy.yml` dependencies is the point of that recipe.
+
+The same one-flag fix went into the frozen `config/Makefile`. The `build (make)` CI
+job still runs its `requirements` target, so leaving it would keep CI failing. It
+adds no recipe.
+
+### Renovate PRs Bump the Collection Release
+
+`version-check` fails any collection PR that does not raise the `galaxy.yml` version,
+and Renovate PRs are no exception. Here, the `version-update` job checks
+`tests/collection/galaxy.yml` on every PR. So both the preset (root `galaxy.yml`,
+downstream) and this repository's `renovate.json` (`tests/collection/galaxy.yml`) use
+`bumpVersions`, which is still experimental in Renovate, to raise the patch version on
+every branch. Renovate compares against the base branch, so a re-run does not bump
+twice. When one Renovate PR merges, the others conflict on that line, and Renovate
+rebases them onto the next version. This was verified against a local Gitea copy:
+three PRs each took 0.1.31 → 0.1.32, a second run left them there, and `version-check`
+passed on the branch.
+
+`bumpVersions` replaced a `postUpgradeTasks` attempt, and the choice matters for two
+reasons:
+
+- Renovate does not run post-upgrade commands through a shell. It splits the command
+  into argv, so `[ ... ] || { ...; }` executed `[` as a binary and failed with
+  `missing ']'`.
+- Commands need `allowedCommands` in the global config, and `RENOVATE_TOKEN` is an
+  organization secret. Any allowlist pattern looser than an exact match would let
+  every consuming repository's `renovate.json` run commands with that token.
+  `bumpVersions` is plain repository config, so neither problem arises.
+
+`just renovate-test` does not cover this. The `local` platform never writes branches,
+so the bump is only observable on a real platform.
+
 ### Devbox Pins Stop at the Root `devbox.json`
 
 The root `devbox.json` pins exact versions so Renovate can bump them, and Renovate

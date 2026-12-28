@@ -77,5 +77,18 @@
       ],
       "groupName": "python dependencies"
     }
+  ],
+  "bumpVersions": [
+    {
+      "description": "version-check fails a collection PR that does not raise galaxy.yml version, so every renovate branch takes a patch bump; roles have no galaxy.yml and are unaffected",
+      "name": "collection release",
+      "filePatterns": [
+        "galaxy.yml"
+      ],
+      "matchStrings": [
+        "(^|\\n)version:[ \\t]*[\"']?(?<version>\\d+\\.\\d+\\.\\d+)[\"']?[ \\t]*(\\r?\\n|$)"
+      ],
+      "bumpType": "patch"
+    }
   ]
 }
