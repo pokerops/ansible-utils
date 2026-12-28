@@ -54,6 +54,7 @@ just upgrade             # Same, but resolves to latest versions first
 just lock                # Rewrite pyproject.toml pins from the resolved lock file
 just check-deps          # Fail if any dependency is unpinned
 just configure           # Point config/pyproject.toml at the current repo and branch
+just renovate-test       # Dry-run renovate against tests/renovate (needs npx and a GitHub token)
 ```
 
 Use `just`. **`make` is deprecated** — see [Make Deprecation](#make-deprecation).
@@ -71,25 +72,32 @@ toolchain. Exercise those recipes in the consumer projects under `tests/` instea
 - `action.yml` - Composite action that runs `devbox run -- <run>` in a target
   repository, defaulting to `just test`
 - `.github/workflows/` - Reusable workflows consumed downstream via `workflow_call`
-  (`build.yml`, `lint.yml`, `release.yml`, `version.yml`), plus this repository's own
-  CI (`devbox.yml`, `dependencies.yml`)
+  (`build.yml`, `lint.yml`, `release.yml`, `renovate.yml`, `version.yml`), plus this
+  repository's own CI (`devbox.yml`, `dependencies.yml`)
 - `.github/dependabot.yml` - Weekly `github-actions` version bumps for this repository,
   covering `.github/workflows/*` and the root composite `action.yml`
 - `devbox/` - Devbox configuration and utilities
   - `molecule/` - Molecule testing configuration
     - `config/` - justfile, pyproject.toml, workflow and skill templates (plus a
       deprecated `Makefile`)
-    - `config/{build,lint,release,version,molecule}.yml` - Workflow templates installed
+    - `config/{build,lint,release,renovate,version,molecule}.yml` - Workflow templates installed
       into consuming repositories as `.github/workflows/*`
     - `config/dependabot.yml` - Dependabot config installed into consuming repositories
       as `.github/dependabot.yml`
     - `config/skill.md` - Claude Code skill installed into consuming repositories
     - `plugin.json` - Devbox plugin definition for molecule
+- `renovate/ansible.json` - Renovate preset for role and collection tags, devbox
+  packages, and python pins, consumed by the reusable `renovate.yml` as
+  `github>pokerops/ansible-utils//renovate/ansible`
+- `renovate.json` - This repository's own Renovate rules (the python split); never
+  shipped downstream
 - `tests/` - Consumer projects that exercise the devbox molecule plugin
   - `collection/` - Minimal `pokerops.test` collection (`galaxy.yml`,
     `playbooks/test.yml`, molecule scenario under `extensions/molecule/default/`)
   - `role/` - Minimal role (`meta/main.yml`, molecule scenario under
     `molecule/default/`)
+  - `renovate/` - Deliberately stale ansible, devbox, and python pins for
+    `just renovate-test`; not a devbox project, never installed from
 
 There is no `actions/` directory; the workflow definitions live in the two locations
 above.
@@ -148,7 +156,7 @@ Downstream the templates fall into two tiers, and `config/skill.md` documents th
 so agents in consuming repositories stop treating them alike:
 
 - **Upstream-owned** — `lint.yml`, `build.yml`, `version.yml`, `release.yml`,
-  `dependabot.yml`. Each is a single `uses:` line pointing at a reusable workflow here,
+  `renovate.yml`, `dependabot.yml`. Each is a single `uses:` line pointing at a reusable workflow here,
   so behaviour changes belong in `.github/workflows/` of this repository, never in the
   installed copy.
 - **Seeds** — `molecule.yml`. The consuming repository owns its runner, image matrix,
@@ -166,6 +174,95 @@ downstream agents the file is theirs to edit.
 
 Adding a template means deciding which tier it belongs to and saying so in
 `config/skill.md`.
+
+### Renovate for Role and Collection Tags
+
+Ansible dependency bumps run through Renovate, not Dependabot, which has no Ansible
+ecosystem. The design keeps Galaxy off both the install path and the update path:
+downstream entries are pinned as git `type: git` collections and git `src` roles, and
+Renovate resolves their tags from git. Bare Galaxy names carry no `version`, so
+Renovate skips them; they have to be converted by hand, because mapping a Galaxy name
+to its source repository needs Galaxy.
+
+Three things in `renovate/ansible.json` must not be removed:
+
+- `managerFilePatterns` adds `roles.yml`. The `ansible-galaxy` manager's default
+  pattern only matches `galaxy.yml` and `requirements.yml`, so without it every role
+  pin downstream goes unseen.
+- The `overrideDatasource: git-tags` rule. Renovate extracts a github.com `type: git`
+  collection as `github-tags` but passes the full clone URL as `packageName`, which that
+  datasource cannot resolve. It reports `no-result` at debug level, with no warning, and
+  proposes nothing. `just renovate-test` fails if this rule goes missing; that failure
+  was checked by deleting the rule.
+- `enabledManagers` (`ansible-galaxy`, `devbox`, `pep621`). It keeps Renovate off
+  GitHub Actions, which Dependabot owns, so the two never race on the same file.
+  `just update` overlaps `pep621` on purpose: it is the manual bulk path, Renovate
+  the scheduled one.
+- The devbox `latest` rule. The devbox manager reads `latest` as a version and
+  proposes swapping it for a fixed one (`just@latest` → `0.11.2` as a "minor"), so
+  `latest` entries are disabled and keep floating with `devbox.lock`.
+
+### Devbox Pins Stop at the Root `devbox.json`
+
+The root `devbox.json` pins exact versions so Renovate can bump them, and Renovate
+regenerates `devbox.lock` in the same PR by running `devbox install`.
+`devbox/molecule/plugin.json` deliberately stays on `@latest`. A pinned plugin reaches
+every consuming repository through `include`, so each plugin bump rewrites every
+consumer's committed `devbox.lock` on its next `devbox install`. `just build` then
+fails with "Uncommitted build detected". This was reproduced with a simulated `just`
+bump in `tests/role`. Pinning the plugin needs that dirty check, and lock refresh
+downstream, solved first.
+
+### The Python Split in `pyproject.toml`
+
+`ansible` is pinned once per python line on purpose. Each line sits on the newest
+`ansible` its python supports: 12.x on 3.11, 14.x on 3.12, 15.x on 3.13, according to
+the `requires_python` metadata on PyPI. Renovate drops the `; python_full_version ...`
+marker on extraction, so without help it proposes 15.x for every line. The
+repository-local `renovate.json`, which is never shipped downstream, holds the split:
+
+- `constraintsFiltering: strict` with `constraints.python: "3.11"` keeps any
+  dependency on releases that still support the oldest python in `requires-python`.
+- One rule per `ansible` line, keyed on its current major via `matchCurrentValue`,
+  narrows that line to its own python. Constraints are single versions because strict
+  filtering given a range such as `>=3.11,<3.14` rejects every release, including
+  ones that support the whole range.
+- A line matching none of the rules, such as after the split is re-cut to new
+  majors, falls back to the 3.11 floor and is frozen rather than broken. Re-cutting
+  the split means updating these rules and `tests/renovate/python/pyproject.toml`.
+- With `uv.lock` present, every `ansible` line reports the first locked entry (12.x)
+  as its current version. The newer lines then look like majors and would land in
+  separate PRs that each rewrite `uv.lock`, so the whole split is grouped with
+  `separateMajorMinor: false`.
+
+Renovate rewrites `"ansible==14.0.0 ; python..."` as `"ansible==14.7.0; python..."`,
+losing the space before `;`. This is cosmetic: `check-deps` passes, and the next
+`just lock` restores the spacing.
+
+The split, the grouping, and the `uv.lock` rewrite were verified end to end against a
+local Gitea copy of this repository, where `uv lock --check` passed on the PR branch.
+`just renovate-test` asserts that each line keeps its major and that `ansible-core`
+stays on 2.19. Stripping the constraints makes it fail with 12 → 15.1.0, 14 → 15.1.0,
+and `ansible-core` → 2.22.1.
+
+`just renovate-test` runs on Renovate's `local` platform, which needs two workarounds.
+Renovate finds package files with `git ls-files`, so the recipe copies the fixture into
+a throwaway repository and commits it; run in place, untracked files give "Found 0
+package file(s)" and the recipe would pass having checked nothing. It also needs a
+GitHub token: without one, github.com collections are skipped as
+`github-token-required` before the override applies.
+
+The `local` platform only looks up versions and never writes a branch, so the YAML
+rewrite was checked separately: Renovate's `gitea` platform was run against a local
+Gitea container, and the PR diff was reviewed.
+
+`RENOVATE_VERSION` in the root justfile and `renovate-version` in
+`.github/workflows/renovate.yml` must move together.
+
+PRs opened with the fallback `GITHUB_TOKEN` do not trigger `pull_request` workflows, so
+lint and molecule never run on them. Consuming repositories need a `RENOVATE_TOKEN`
+secret (a PAT or GitHub App token) for gated PRs. The fallback also needs *Allow GitHub
+Actions to create and approve pull requests* enabled in the repository settings.
 
 ### Configuration Files
 

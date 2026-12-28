@@ -1,0 +1,35 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "This repository only; consuming repositories get renovate/ansible.json alone",
+  "ignorePaths": ["tests/**"],
+  "constraintsFiltering": "strict",
+  "constraints": { "python": "3.11" },
+  "packageRules": [
+    {
+      "description": "ansible is split by python marker in pyproject.toml and renovate drops markers on extraction, so each line is keyed on its current major and filtered against the one python its marker selects. Constraints are single versions because strict filtering rejects every release when given a range such as requires-python. A line matching none of these rules falls back to the 3.11 floor above and is frozen, not broken.",
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["ansible"],
+      "matchCurrentValue": "/^==12\\./",
+      "constraints": { "python": "3.11" }
+    },
+    {
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["ansible"],
+      "matchCurrentValue": "/^==1[34]\\./",
+      "constraints": { "python": "3.12" }
+    },
+    {
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["ansible"],
+      "matchCurrentValue": "/^==15\\./",
+      "constraints": { "python": "3.13" }
+    },
+    {
+      "description": "With uv.lock present every ansible line reports the first locked entry as its current version, so the newer lines look like majors and would land in separate PRs, each rewriting uv.lock. Keep the whole split in the python group.",
+      "matchManagers": ["pep621"],
+      "matchPackageNames": ["ansible"],
+      "groupName": "python dependencies",
+      "separateMajorMinor": false
+    }
+  ]
+}

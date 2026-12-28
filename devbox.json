@@ -1,16 +1,20 @@
 {
   "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/0.18.4/.schema/devbox.schema.json",
-  "include": ["path:./devbox/molecule"],
+  "include": [
+    "path:./devbox/molecule"
+  ],
   "env": {
     "CLAUDE_CONFIG_DIR": "$DEVBOX_PROJECT_ROOT/.claude"
   },
   "packages": {
-    "just": "latest",
-    "tomlq": "latest",
-    "jq": "latest",
-    "actionlint": "latest"
+    "just": "1.58.0",
+    "tomlq": "0.2.2",
+    "jq": "1.8.2",
+    "actionlint": "1.7.12"
   },
   "shell": {
-    "init_hook": ["alias make='just'"]
+    "init_hook": [
+      "alias make='just'"
+    ]
   }
 }

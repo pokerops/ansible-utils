@@ -97,21 +97,21 @@ perform silently.
 
 ## Targets
 
-| Target                                                                            | Does                                                                                   | Cost                    |
-| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------- |
-| `just debug`                                                                      | print resolved paths                                                                   | free                    |
-| `just sync` (`install`)                                                           | `uv sync --only-dev` into `.venv/`                                                     | seconds after first run |
-| `just pyproject`                                                                  | seed a repo-local `pyproject.toml`, then sync                                          | seconds                 |
-| `just lint`                                                                       | yamllint over the repo, then ansible-lint if `galaxy.yml` or `meta/main.yml` exists    | seconds                 |
-| `just requirements`                                                               | wipe `$ANSIBLE_HOME/{collections,roles}`, reinstall from `requirements.yml` / `roles.yml` | slow, network         |
-| `just create` / `converge` / `verify` / `idempotence` / `side-effect` / `destroy` | one molecule step                                                                      | varies by driver        |
-| `just test`                                                                       | full molecule sequence for the scenario                                                | slowest                 |
-| `just login`                                                                      | shell into a running molecule instance                                                 | —                       |
-| `just molecule <cmd> [args]`                                                      | escape hatch for any molecule subcommand                                               | —                       |
-| `just build`                                                                      | `requirements`, then `ansible-galaxy collection build`                                 | slow                    |
-| `just init` | install *missing* `.github/workflows/*` and `.github/dependabot.yml`; always refresh `.claude/skills/*` | free |
-| `just overwrite` | same, but replace files that already exist — **including a customised `molecule.yml`** | free |
-| `just version-check`                                                              | compare `galaxy.yml` version against the PR base                                       | free                    |
+| Target                                                                            | Does                                                                                                    | Cost                    |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `just debug`                                                                      | print resolved paths                                                                                    | free                    |
+| `just sync` (`install`)                                                           | `uv sync --only-dev` into `.venv/`                                                                      | seconds after first run |
+| `just pyproject`                                                                  | seed a repo-local `pyproject.toml`, then sync                                                           | seconds                 |
+| `just lint`                                                                       | yamllint over the repo, then ansible-lint if `galaxy.yml` or `meta/main.yml` exists                     | seconds                 |
+| `just requirements`                                                               | wipe `$ANSIBLE_HOME/{collections,roles}`, reinstall from `requirements.yml` / `roles.yml`               | slow, network           |
+| `just create` / `converge` / `verify` / `idempotence` / `side-effect` / `destroy` | one molecule step                                                                                       | varies by driver        |
+| `just test`                                                                       | full molecule sequence for the scenario                                                                 | slowest                 |
+| `just login`                                                                      | shell into a running molecule instance                                                                  | —                       |
+| `just molecule <cmd> [args]`                                                      | escape hatch for any molecule subcommand                                                                | —                       |
+| `just build`                                                                      | `requirements`, then `ansible-galaxy collection build`                                                  | slow                    |
+| `just init`                                                                       | install _missing_ `.github/workflows/*` and `.github/dependabot.yml`; always refresh `.claude/skills/*` | free                    |
+| `just overwrite`                                                                  | same, but replace files that already exist — **including a customised `molecule.yml`**                  | free                    |
+| `just version-check`                                                              | compare `galaxy.yml` version against the PR base                                                        | free                    |
 
 ## Working efficiently
 
@@ -177,20 +177,28 @@ refuses a dirty tree.
 `.github/workflows/` mixes files this plugin owns with files the repository owns. The
 job body tells them apart, not the filename:
 
-| Job body                                                                   | Owner     | Editing it  |
-| -------------------------------------------------------------------------- | --------- | ----------- |
+| Job body                                                                    | Owner     | Editing it  |
+| --------------------------------------------------------------------------- | --------- | ----------- |
 | one `uses: pokerops/ansible-utils/.github/workflows/<name>.yml@master` line | upstream  | never       |
-| `runs-on:` + `steps:` calling `uses: pokerops/ansible-utils@master`        | this repo | edit freely |
+| `runs-on:` + `steps:` calling `uses: pokerops/ansible-utils@master`         | this repo | edit freely |
 
-**Generated — `lint.yml`, `build.yml`, `version.yml`, `release.yml`, and
-`.github/dependabot.yml`.** Each is a thin caller of a reusable workflow, so the
+**Generated — `lint.yml`, `build.yml`, `version.yml`, `release.yml`, `renovate.yml`,
+and `.github/dependabot.yml`.** Each is a thin caller of a reusable workflow, so the
 behaviour is not in this repo to change: a local edit fixes nothing real and is erased
 by the next `just overwrite`. Change these in `pokerops/ansible-utils` instead.
 Dependabot raises weekly action-version PRs against them, reviewed and merged by hand.
+`renovate.yml` raises weekly role and collection tag PRs — see
+[Role and collection dependencies](#role-and-collection-dependencies) — plus PRs for
+devbox packages pinned to a version in `devbox.json` and for `==` pins in a
+repository-local `pyproject.toml`. A devbox package left on `latest` is not touched;
+it floats with `devbox.lock` as before. The `pokerops-ansible-utils` git entry is never
+bumped. Renovate does not see python markers (`; python_full_version ...`); if this
+repo pins one package once per python version, hold each line in a repository-local
+`renovate.json` the way `pokerops/ansible-utils` does in its own.
 
 **Repo-owned — `molecule.yml`, plus any further molecule workflow this repo adds.**
-`just init` seeds a *role* repo's `molecule.yml` with a one-scenario matrix; a
-*collection* gets no molecule workflow at all and writes its own. The seed is a
+`just init` seeds a _role_ repo's `molecule.yml` with a one-scenario matrix; a
+_collection_ gets no molecule workflow at all and writes its own. The seed is a
 starting point, and growing away from it is the normal outcome, not drift to correct:
 which scenarios exist, which of them are shared, what they need to run on, and what has
 to happen after the test are things only this repository knows. Edit it directly and
@@ -224,6 +232,42 @@ just overwrite
 git diff --stat .github/                       # see what it flattened
 git checkout -- .github/workflows/molecule.yml # molecule back; keep the generated updates
 ```
+
+## Role and collection dependencies
+
+Pin every role and collection to a **git tag**, never a bare Galaxy name. Galaxy is not
+a dependable source of truth: a Galaxy outage stops a Galaxy-name entry from installing,
+and Renovate has no `version` on it to update. A git pin both installs and updates from
+the upstream repository:
+
+```yaml
+# requirements.yml
+collections:
+  - name: https://github.com/nephelaiio/ansible-collection-plugins.git
+    type: git
+    version: 0.1.7
+# roles.yml
+roles:
+  - name: update
+    src: https://github.com/robertdebock/ansible-role-update.git
+    version: 3.7.0
+```
+
+Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
+`renovate.yml` workflow bumps these `version:` fields in `requirements.yml`,
+`roles.yml`, and `galaxy.yml`: minor and patch bumps arrive as one grouped
+`deps: Update ansible dependencies` PR, and each major bump gets its own PR. It skips
+bare Galaxy names and `"*"` constraints, so a dependency left in that form is not
+updated at all. To trigger a run right away, use the workflow's _Run workflow_ button.
+
+Collections that ship in the pinned `ansible` pip package (`community.general`,
+`ansible.posix`, `kubernetes.core`, …) are already on the path through the
+toolchain. Add them to `requirements.yml` only when this repo needs a newer version
+than the bundled one, and then as a git pin.
+
+An install avoids Galaxy only when every collection in the _transitive_ closure is a
+git entry in the same file or bundled with `ansible`. A Galaxy-name dependency in an
+upstream collection's `galaxy.yml` still triggers a Galaxy lookup.
 
 ## Extending the wrappers
 
