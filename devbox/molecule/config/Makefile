@@ -126,7 +126,7 @@ requirements: clean install
 	@mkdir -p $(ROLE_DIR)
 	@if [ -f $(REQUIREMENTS_FILE) ]; then \
 		$(UV_RUN) ansible-galaxy collection install \
-			--force-with-deps \
+			--force \
 			--requirements-file $(REQUIREMENTS_FILE); \
 	fi
 	@if [ -f "$(ROLE_FILE)" ]; then \

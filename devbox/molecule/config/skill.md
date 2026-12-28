@@ -267,9 +267,12 @@ Collections that ship in the pinned `ansible` pip package (`community.general`,
 toolchain. Add them to `requirements.yml` only when this repo needs a newer version
 than the bundled one, and then as a git pin.
 
-An install avoids Galaxy only when every collection in the _transitive_ closure is a
-git entry in the same file or bundled with `ansible`. A Galaxy-name dependency in an
-upstream collection's `galaxy.yml` still triggers a Galaxy lookup.
+`just requirements` avoids Galaxy as long as every collection in the _transitive_
+closure is either a git entry in the same file or already bundled with `ansible`.
+Galaxy is still contacted for a dependency, declared in an upstream collection's
+`galaxy.yml`, that is neither of those; add it to `requirements.yml` as a git pin.
+A Galaxy-name entry in this repo's own `galaxy.yml` `dependencies` also triggers a
+lookup.
 
 ## Extending the wrappers
 

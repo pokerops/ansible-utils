@@ -191,7 +191,10 @@ requirements: debug clean sync
     #!/usr/bin/env bash
     mkdir -p ${ROLE_DIR}
     if [ -f "${REQUIREMENTS_FILE}" ]; then
-        CMD="${UV_RUN} ansible-galaxy collection install --force-with-deps --requirements-file ${REQUIREMENTS_FILE}"
+        # --force, not --force-with-deps: the latter re-resolves every transitive
+        # dependency from Galaxy even when the ansible package already bundles it,
+        # which turns a git-pinned requirements file back into a Galaxy dependency
+        CMD="${UV_RUN} ansible-galaxy collection install --force --requirements-file ${REQUIREMENTS_FILE}"
         echo ${CMD}
         ${CMD}
     fi

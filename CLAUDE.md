@@ -202,6 +202,21 @@ Three things in `renovate/ansible.json` must not be removed:
   proposes swapping it for a fixed one (`just@latest` → `0.11.2` as a "minor"), so
   `latest` entries are disabled and keep floating with `devbox.lock`.
 
+### `requirements` Installs With `--force`, Never `--force-with-deps`
+
+`--force-with-deps` re-resolves every transitive dependency from Galaxy, even one the
+`ansible` package already bundles. That turns a fully git-pinned `requirements.yml`
+back into a Galaxy dependency. PR #108 hit this: a git-pinned community.general pulls
+in `community.library_inventory_filtering_v1`, and `build` failed with a 503 while
+Galaxy was down. `--force` reinstalls everything listed and reuses dependencies that
+are already present. Only a transitive dependency that is neither bundled nor listed
+still reaches Galaxy. `deploy` keeps `--force-with-deps`, because installing the
+built collection with its `galaxy.yml` dependencies is the point of that recipe.
+
+The same one-flag fix went into the frozen `config/Makefile`. The `build (make)` CI
+job still runs its `requirements` target, so leaving it would keep CI failing. It
+adds no recipe.
+
 ### Renovate PRs Bump the Collection Release
 
 `version-check` fails any collection PR that does not raise the `galaxy.yml` version,
