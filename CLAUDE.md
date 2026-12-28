@@ -244,6 +244,18 @@ reasons:
 `just renovate-test` does not cover this. The `local` platform never writes branches,
 so the bump is only observable on a real platform.
 
+### One Minor/Patch PR, One PR per Major
+
+The preset puts every minor and patch update, from all three managers, in a single
+`dependencies` group titled `Update dependencies`. Each major update keeps its own PR,
+titled `Update dependency <name> to v<major>`. The titles carry no prefix:
+`semanticCommits: disabled` stops Renovate from adding `chore(deps):` in repositories
+whose history looks like conventional commits. This was verified against a local Gitea
+copy with the `ansible` lines downgraded and `kubernetes` held one major back. One
+grouped PR carried devbox, python (all three `ansible` lines on their own lines) and the
+test collection pins; a separate PR carried the `kubernetes` major. Each PR bumped
+`galaxy.yml` once, and `uv.lock --check` passed for both.
+
 ### Devbox Pins Stop at the Root `devbox.json`
 
 The root `devbox.json` pins exact versions so Renovate can bump them, and Renovate
@@ -273,9 +285,10 @@ repository-local `renovate.json`, which is never shipped downstream, holds the s
   majors, falls back to the 3.11 floor and is frozen rather than broken. Re-cutting
   the split means updating these rules and `tests/renovate/python/pyproject.toml`.
 - With `uv.lock` present, every `ansible` line reports the first locked entry (12.x)
-  as its current version. The newer lines then look like majors and would land in
-  separate PRs that each rewrite `uv.lock`, so the whole split is grouped with
-  `separateMajorMinor: false`.
+  as its current version. The newer lines then look like majors and would leave the
+  preset's combined minor/patch `dependencies` group for PRs of their own, each
+  rewriting `uv.lock`. So the whole split is pinned into that group with
+  `separateMajorMinor: false`, a genuine major included.
 
 Renovate rewrites `"ansible==14.0.0 ; python..."` as `"ansible==14.7.0; python..."`,
 losing the space before `;`. This is cosmetic: `check-deps` passes, and the next

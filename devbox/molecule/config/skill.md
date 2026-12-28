@@ -255,8 +255,9 @@ roles:
 
 Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `renovate.yml` workflow bumps these `version:` fields in `requirements.yml`,
-`roles.yml`, and `galaxy.yml`: minor and patch bumps arrive as one grouped
-`deps: Update ansible dependencies` PR, and each major bump gets its own PR. It skips
+`roles.yml`, and `galaxy.yml`. Minor and patch bumps from every ecosystem (roles and
+collections, devbox, python) arrive together as one `Update dependencies` PR, and each
+major bump gets a PR of its own, `Update dependency <name> to v<major>`. It skips
 bare Galaxy names and `"*"` constraints, so a dependency left in that form is not
 updated at all. To trigger a run right away, use the workflow's _Run workflow_ button.
 Every Renovate PR in a collection repo also raises the patch version in `galaxy.yml`,
