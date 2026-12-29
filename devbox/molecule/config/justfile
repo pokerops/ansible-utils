@@ -4,11 +4,8 @@ set export := true
 DEVBOX_PROJECT_ROOT := env_var_or_default("DEVBOX_PROJECT_ROOT", ".")
 
 UV := "command uv --python-preference=only-managed"
-# Anchored to DEVBOX_PROJECT_ROOT like every other path here, and never to the
-# working directory. A bare "pyproject.toml" test resolves wherever just happens
-# to be running: from a subdirectory it misses the repo's own file and hands uv
-# the plugin's project instead. Both branches name a project explicitly rather
-# than leaving uv to discover one from the current directory, for the same reason.
+# Anchored to DEVBOX_PROJECT_ROOT, not the working directory, so a subdirectory
+# run still finds the repo's pyproject.toml
 UV_OPTION_PROJECT := `if [ -f "${DEVBOX_PROJECT_ROOT:-.}/pyproject.toml" ]; then echo "--project ${DEVBOX_PROJECT_ROOT:-.}"; else echo "--project {{.Virtenv}}"; fi`
 UV_RUN := UV + " " + UV_OPTION_PROJECT + " run --"
 UV_SYNC := UV + " " + UV_OPTION_PROJECT + " sync --only-dev"
@@ -134,11 +131,8 @@ alias install := sync
 # Seed a repository-local pyproject.toml for repository-specific packages
 pyproject:
     #!/usr/bin/env bash
-    # Repository-specific python packages need a repository-local pyproject.toml:
-    # without one the uv alias carries "--directory {{.Virtenv}}", so "uv add"
-    # writes to the plugin copy that devbox regenerates. UV_OPTION_PROJECT picks
-    # up the seeded file on the next invocation, so sync here rather than
-    # deferring to a "sync" that already resolved the project for this run.
+    # Without a local pyproject.toml, "uv add" writes to the regenerated plugin
+    # copy. Sync here: the "sync" recipe already resolved the plugin project
     if [ -f pyproject.toml ]; then
         echo "pyproject.toml already present, leaving it alone"
     else
@@ -162,10 +156,8 @@ lint: sync
         fi
     fi
     if ( [ -f "${GALAXY_FILE}" ] && [ -f "${ROLE_FILE}" ] ) || ( [ -f "${META_FILE}" ] && [ -f "${ROLE_FILE}" ] ); then
-        # Collections reference the roles from roles.yml as <namespace>.<name>.<role>,
-        # so the ansible-lint syntax check needs them present under roles/.
-        # ansible-lint mock_roles cannot stand in for them: the collection install
-        # that ansible-lint performs replaces the mocked directories.
+        # The syntax check needs roles.yml roles under roles/; mock_roles won't do,
+        # ansible-lint's collection install replaces them
         mkdir -p ${ROLE_DIR}
         ${UV_RUN} ansible-galaxy role install \
             --force --no-deps \
@@ -173,11 +165,8 @@ lint: sync
             --role-file ${ROLE_FILE}
     fi
     if [ -f "${GALAXY_FILE}" ] || [ -f "${META_FILE}" ]; then
-        # Only supply the plugin config when the repository defines none of its
-        # own, so a local config keeps ansible-lint's native discovery.
-        # --project-dir is required: ansible-lint derives the project root from
-        # the config file location, so without it the root lands in the virtenv
-        # and file discovery collapses to a single lintable.
+        # Plugin config only when the repo has none; --project-dir keeps the
+        # project root out of the virtenv, where the config file lives
         ANSIBLELINT_CONFIG="-c {{.Virtenv}}/.ansible-lint.yml --project-dir ${DEVBOX_PROJECT_ROOT}"
         for candidate in ${ANSIBLELINT_FILES}; do
             if [ -f "${DEVBOX_PROJECT_ROOT}/${candidate}" ]; then
@@ -185,12 +174,8 @@ lint: sync
                 break
             fi
         done
-        # ansible-lint prepares its own environment before linting: it installs
-        # requirements.yml with dependency resolution, then each galaxy.yml
-        # dependency on its own, so a "*" dependency on a collection the ansible
-        # package does not bundle reaches Galaxy whatever requirements pins. A
-        # Galaxy-free repo installs exactly what it lists, the collection under
-        # lint included, and lints offline, which skips that preparation
+        # ansible-lint's own install resolves dependencies through Galaxy;
+        # Galaxy-free repos install without them and lint offline instead
         OFFLINE=""
         if [ "${REQUIREMENTS_NO_DEPS}" = "true" ]; then
             if [ -f "${REQUIREMENTS_FILE}" ]; then
@@ -213,13 +198,8 @@ requirements: debug clean sync
     #!/usr/bin/env bash
     mkdir -p ${ROLE_DIR}
     if [ -f "${REQUIREMENTS_FILE}" ]; then
-        # --force, not --force-with-deps: the latter re-resolves every transitive
-        # dependency from Galaxy even when the ansible package already bundles it,
-        # which turns a git-pinned requirements file back into a Galaxy dependency.
-        # REQUIREMENTS_NO_DEPS=true goes further and resolves nothing: a "*"
-        # dependency on a collection the ansible package does not bundle is looked
-        # up on Galaxy even when the same file git-pins it, so a Galaxy-free repo
-        # opts in and lists every collection it needs
+        # --force, not --force-with-deps, which re-resolves bundled dependencies
+        # from Galaxy; Galaxy-free repos resolve nothing and list every collection
         NO_DEPS=""
         if [ "${REQUIREMENTS_NO_DEPS}" = "true" ]; then
             NO_DEPS="--no-deps"
@@ -281,10 +261,7 @@ cleanup: && clean
 reset: && clean
     @${UV_RUN} molecule reset -s ${MOLECULE_SCENARIO}
 
-# ANSIBLE_HOME is scoped to the project by the plugin, so this is the whole of
-# ansible's content path and never touches machine-global state. The braces are
-# expanded here rather than quoted: "${DIR}/{collections,roles}" is a literal
-# path that never exists, which is what this recipe used to remove.
+# ANSIBLE_HOME is project-scoped; keep the braces unquoted so they expand
 clean:
     @rm -rf "${ANSIBLE_HOME:?refusing to clean with an empty ANSIBLE_HOME}"/{collections,roles}
 
