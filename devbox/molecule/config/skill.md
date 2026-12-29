@@ -279,9 +279,12 @@ other key at publish. To install such a repo without Galaxy:
 
 - Set `REQUIREMENTS_NO_DEPS` to `true` in the `env` of `devbox.json`. `just
   requirements` then passes `--no-deps` and installs exactly what is listed.
-- In every molecule scenario, set `prerun: false` and `no-deps: true` under
-  `dependency.options`. Before the dependency step, molecule's prerun installs
+- In every molecule scenario, set `prerun: false` at the top level and `no-deps: true`
+  under `dependency.options`. Before the dependency step, molecule's prerun installs
   `requirements.yml` with its own command, which ignores the dependency options.
+- `just lint` needs nothing more: with `REQUIREMENTS_NO_DEPS=true` it installs the
+  listed collections and the collection itself with `--no-deps`, then runs
+  `ansible-lint --offline`, so ansible-lint's own install step never runs.
 - List every collection the repo needs as a git pin, transitive ones included.
   Nothing is resolved for you any more, so a missing entry surfaces as an unknown
   module or filter at run time, not at install.

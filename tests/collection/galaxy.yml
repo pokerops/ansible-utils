@@ -1,7 +1,7 @@
 ---
 namespace: pokerops
 name: test
-version: 0.1.34
+version: 0.1.35
 readme: README.md
 authors: []
 description: Test collection for devbox molecule plugin verification
