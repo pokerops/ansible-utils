@@ -231,13 +231,33 @@ Galaxy users of those collections from getting their dependencies, permanently.
 `REQUIREMENTS_NO_DEPS=true` makes `requirements` pass `--no-deps`, which installs
 exactly what is listed and resolves nothing. It is off by default, so a repo that has
 not converted to git pins keeps resolving through Galaxy; a converted repo sets it in
-`devbox.json` `env` and lists its whole dependency closure. Molecule needs the same
-two settings per scenario, `prerun: false` and `dependency.options.no-deps: true`. Its
-prerun (ansible-compat `prepare_environment`) installs `requirements.yml` itself with
+`devbox.json` `env` and lists its whole dependency closure. Every recipe that calls
+`ansible-galaxy`, `ansible-lint` or `molecule` must honour it; `deploy` is the only
+exception. A recipe that does not was the cause of every downstream issue here, so
+check the whole justfile when adding one.
+
+Molecule needs `prerun: false` and `dependency.options.no-deps: true`. Its prerun
+(ansible-compat `prepare_environment`) installs `requirements.yml` itself with
 `ansible-galaxy collection install --pre -r`, before and independently of the
-dependency step, so `no-deps` alone still reached Galaxy. All three cases were checked
-in `tests/collection` against a 503ing Galaxy, each from an empty `.ansible`. A leftover
-install satisfies the `"*"` locally and makes the broken configurations pass.
+dependency step, so `no-deps` alone still reached Galaxy. Prerun runs for
+every subcommand, `destroy` and `reset` included. The `molecule` recipe applies both
+settings through `config/molecule-no-deps.yml`, passed as `--base-config`, and every
+molecule-calling recipe goes through that recipe. An explicit `--base-config`
+replaces molecule's own lookup of `.config/molecule/config.yml`, so the recipe asks
+molecule for that lookup (`molecule.shell.LOCAL_CONFIG`) and passes it first.
+Order of precedence: repo base config, then the no-deps file, then the scenario's
+`molecule.yml`. A scenario that sets `prerun: true` explicitly still wins. With
+prerun off, the collection under test is only installed if `requirements.yml`
+lists it as `type: dir`.
+
+Checked in a copy of `tests/collection` whose `galaxy.yml` declares
+`nephelaiio.plugins: "*"` (git-pinned in `requirements.yml`), with
+`ANSIBLE_GALAXY_SERVER` unreachable, from an empty `.ansible`: `just test` and
+`just local` fail with the flag off and pass with it on. A repo
+`.config/molecule/config.yml` was still applied. The earlier per-scenario settings
+were checked the same way in `tests/collection`, against a 503ing Galaxy. Always start
+from an empty `.ansible`: a leftover install satisfies the `"*"` locally and makes the
+broken configurations pass.
 
 `lint` follows the same setting. ansible-lint prepares its own environment first
 (ansible-compat `prepare_environment` again): it installs `requirements.yml` with
