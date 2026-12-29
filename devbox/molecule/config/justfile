@@ -185,7 +185,27 @@ lint: sync
                 break
             fi
         done
-        ${UV_RUN} ansible-lint ${ANSIBLELINT_CONFIG} --format=pep8 --exclude ".ansible/*"
+        # ansible-lint prepares its own environment before linting: it installs
+        # requirements.yml with dependency resolution, then each galaxy.yml
+        # dependency on its own, so a "*" dependency on a collection the ansible
+        # package does not bundle reaches Galaxy whatever requirements pins. A
+        # Galaxy-free repo installs exactly what it lists, the collection under
+        # lint included, and lints offline, which skips that preparation
+        OFFLINE=""
+        if [ "${REQUIREMENTS_NO_DEPS}" = "true" ]; then
+            if [ -f "${REQUIREMENTS_FILE}" ]; then
+                ${UV_RUN} ansible-galaxy collection install \
+                    --force --no-deps \
+                    --requirements-file ${REQUIREMENTS_FILE}
+            fi
+            if [ -f "${GALAXY_FILE}" ]; then
+                ${UV_RUN} ansible-galaxy collection install \
+                    --force --no-deps \
+                    "$(dirname "${GALAXY_FILE}")"
+            fi
+            OFFLINE="--offline"
+        fi
+        ${UV_RUN} ansible-lint ${ANSIBLELINT_CONFIG} ${OFFLINE} --format=pep8 --exclude ".ansible/*"
     fi
     actionlint
 

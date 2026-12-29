@@ -239,6 +239,19 @@ dependency step, so `no-deps` alone still reached Galaxy. All three cases were c
 in `tests/collection` against a 503ing Galaxy, each from an empty `.ansible`. A leftover
 install satisfies the `"*"` locally and makes the broken configurations pass.
 
+`lint` follows the same setting. ansible-lint prepares its own environment first
+(ansible-compat `prepare_environment` again): it installs `requirements.yml` with
+dependency resolution, then installs every `galaxy.yml` dependency one by one, and
+either step reaches Galaxy for a `"*"` dependency on a collection the `ansible`
+package does not bundle. pokerops.rke2's lint failed that way on a 503. With
+`REQUIREMENTS_NO_DEPS=true`, `lint` installs `requirements.yml` and the collection
+itself with `--no-deps`, then runs `ansible-lint --offline`. Offline mode skips that
+preparation entirely, including the install of the collection under lint, which is
+why `lint` installs it rather than relying on a `source: .` entry. Checked in
+pokerops.rke2 against an unreachable Galaxy from an empty `.ansible`: the old recipe
+fails on `nephelaiio.plugins`, the new one passes. `tests/collection` does not
+reproduce it, because nothing it pins depends on an unbundled collection.
+
 ### Bundled Collections Stay on the Path
 
 The plugin once ran a `scrub` recipe before every `molecule` command, and as part of
