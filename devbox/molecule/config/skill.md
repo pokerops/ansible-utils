@@ -266,14 +266,25 @@ so it passes the `version-check` gate as is. Do not bump it a second time by han
 Collections that ship in the pinned `ansible` pip package (`community.general`,
 `ansible.posix`, `kubernetes.core`, …) are already on the path through the
 toolchain. Add them to `requirements.yml` only when this repo needs a newer version
-than the bundled one, and then as a git pin.
+than the bundled one, and then as a git pin. A git pin installed into the project
+always wins over the bundled copy: `ANSIBLE_HOME` puts `<repo>/.ansible/collections`
+ahead of the venv on the search path.
 
-`just requirements` avoids Galaxy as long as every collection in the _transitive_
-closure is either a git entry in the same file or already bundled with `ansible`.
-Galaxy is still contacted for a dependency, declared in an upstream collection's
-`galaxy.yml`, that is neither of those; add it to `requirements.yml` as a git pin.
-A Galaxy-name entry in this repo's own `galaxy.yml` `dependencies` also triggers a
-lookup.
+`just requirements` installs with `--force`, which reuses dependencies already on the
+path. A `"*"` dependency on a collection the `ansible` package does **not** bundle is
+still looked up on Galaxy, even when this same file git-pins it. That dependency may be
+declared in this repo's `galaxy.yml` or in an upstream collection's. Keep `galaxy.yml`
+dependencies as `namespace.name` regardless, because Galaxy's importer rejects any
+other key at publish. To install such a repo without Galaxy:
+
+- Set `REQUIREMENTS_NO_DEPS` to `true` in the `env` of `devbox.json`. `just
+  requirements` then passes `--no-deps` and installs exactly what is listed.
+- In every molecule scenario, set `prerun: false` and `no-deps: true` under
+  `dependency.options`. Before the dependency step, molecule's prerun installs
+  `requirements.yml` with its own command, which ignores the dependency options.
+- List every collection the repo needs as a git pin, transitive ones included.
+  Nothing is resolved for you any more, so a missing entry surfaces as an unknown
+  module or filter at run time, not at install.
 
 ## Extending the wrappers
 
@@ -334,4 +345,5 @@ Details that bite:
 `MOLECULE_SCENARIO` (default `default`), `MOLECULE_LOGDIR`, `MOLECULE_DOCKER_IMAGE`,
 `MOLECULE_DOCKER_COMMAND`, `MOLECULE_KVM_IMAGE`, `UBUNTU_RELEASE` (default `noble`),
 `GALAXY_PATH` (default `galaxy.yml`), `GALAXY_API_KEY`, `DEVBOX_PROJECT_ROOT`,
-`BASE_SHA` / `HEAD_SHA` for `version-check`.
+`BASE_SHA` / `HEAD_SHA` for `version-check`, `REQUIREMENTS_NO_DEPS` (default `false`;
+`true` installs collections with `--no-deps`, see above).

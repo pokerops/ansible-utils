@@ -209,13 +209,63 @@ Three things in `renovate/ansible.json` must not be removed:
 back into a Galaxy dependency. PR #108 hit this: a git-pinned community.general pulls
 in `community.library_inventory_filtering_v1`, and `build` failed with a 503 while
 Galaxy was down. `--force` reinstalls everything listed and reuses dependencies that
-are already present. Only a transitive dependency that is neither bundled nor listed
-still reaches Galaxy. `deploy` keeps `--force-with-deps`, because installing the
-built collection with its `galaxy.yml` dependencies is the point of that recipe.
+are already present. A transitive dependency that is not bundled still reaches
+Galaxy, and listing it as a git pin in the same file does not help: ansible-galaxy
+looks up a `"*"` dependency on Galaxy unless the collection is already installed.
+`deploy` keeps `--force-with-deps`, because installing the built collection with its
+`galaxy.yml` dependencies is the point of that recipe.
 
 The same one-flag fix went into the frozen `config/Makefile`. The `build (make)` CI
 job still runs its `requirements` target, so leaving it would keep CI failing. It
 adds no recipe.
+
+### `REQUIREMENTS_NO_DEPS` Is Opt-In
+
+`pokerops.rke2` cannot install without Galaxy under `--force`. Its own `galaxy.yml`,
+and those of `nephelaiio.consul` and `nephelaiio.libvirt`, declare
+`nephelaiio.plugins: "*"`. Git URLs cannot replace those keys, because galaxy-importer
+splits every dependency name on `.` and rejects anything but `namespace.name` at
+publish. Stripping the entries from `galaxy.yml` would work, but it would also stop
+Galaxy users of those collections from getting their dependencies, permanently.
+
+`REQUIREMENTS_NO_DEPS=true` makes `requirements` pass `--no-deps`, which installs
+exactly what is listed and resolves nothing. It is off by default, so a repo that has
+not converted to git pins keeps resolving through Galaxy; a converted repo sets it in
+`devbox.json` `env` and lists its whole dependency closure. Molecule needs the same
+two settings per scenario, `prerun: false` and `dependency.options.no-deps: true`. Its
+prerun (ansible-compat `prepare_environment`) installs `requirements.yml` itself with
+`ansible-galaxy collection install --pre -r`, before and independently of the
+dependency step, so `no-deps` alone still reached Galaxy. All three cases were checked
+in `tests/collection` against a 503ing Galaxy, each from an empty `.ansible`. A leftover
+install satisfies the `"*"` locally and makes the broken configurations pass.
+
+### Bundled Collections Stay on the Path
+
+The plugin once ran a `scrub` recipe before every `molecule` command, and as part of
+`clean`. It deleted every `ansible_collections` directory under the project `.venv`,
+bundled ones included. It dated from before this repository existed, when collection
+versions were not deterministic: runs sometimes picked up older collections left in a
+Python environment by other projects. Three things now rule that out, each checked in
+`pokerops.rke2`, the case where `scrub` actually deleted something:
+
+- `ANSIBLE_HOME` is the project's `.ansible`, so `~/.ansible` is off the search path.
+  On the machine checked it still held stale `amazon.aws` 11.4.0, and none of it was
+  visible.
+- The venv is per project, either the repo's `.venv` or the plugin virtenv, and
+  pinned by `uv.lock`. None of the Nix store paths devbox puts on `PYTHONPATH`
+  contains `ansible_collections`.
+- A collection installed into `<project>/.ansible/collections` wins over the bundled
+  copy. With a git-pinned `community.general` 14.0.1 installed next to the bundled
+  14.1.0, `collection list` ranked the older one first, and `ansible-doc` loaded its
+  filter from the project. ansible-compat only prepends project paths, its cache and
+  `<project>/roles`, never a global one.
+
+`scrub` had also become the nondeterministic part. With the bundled copies gone,
+molecule's prerun installed every Galaxy-name entry at whatever version Galaxy served
+that day, and a Galaxy-free repo with a `pyproject.toml` had to git-pin collections
+that are already bundled. Only repos with their own `pyproject.toml` were affected:
+elsewhere `VENV_DIR` pointed at a `.venv` that does not exist, and `scrub` deleted
+nothing. The frozen `config/Makefile` keeps its own `scrub`.
 
 ### Renovate PRs Bump the Collection Release
 
@@ -326,8 +376,8 @@ Gitea container, and the PR diff was reviewed.
 
 PRs opened with the fallback `GITHUB_TOKEN` do not trigger `pull_request` workflows, so
 lint and molecule never run on them. Consuming repositories need a `RENOVATE_TOKEN`
-secret (a PAT or GitHub App token) for gated PRs. The fallback also needs *Allow GitHub
-Actions to create and approve pull requests* enabled in the repository settings.
+secret (a PAT or GitHub App token) for gated PRs. The fallback also needs _Allow GitHub
+Actions to create and approve pull requests_ enabled in the repository settings.
 
 ### Configuration Files
 
