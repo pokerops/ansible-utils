@@ -2,13 +2,14 @@
 extends: default
 
 ignore: |
-  .yamllint
+  .claude/
   .devbox/
   .venv/
   .ansible/
   .nox/
   ansible_collections/
   roles/
+  .yamllint
   *.j2.yml
 
 rules:

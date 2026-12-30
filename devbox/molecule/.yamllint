@@ -9,6 +9,7 @@ ignore: |
   .nox/
   ansible_collections/
   roles/
+  .yamllint
   *.j2.yml
 
 rules:
