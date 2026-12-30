@@ -4,13 +4,27 @@
   "enabledManagers": [
     "ansible-galaxy",
     "devbox",
-    "pep621"
+    "pep621",
+    "custom.regex"
   ],
   "ansible-galaxy": {
     "managerFilePatterns": [
       "/(^|/)(galaxy|requirements|roles)(\\.ansible)?\\.ya?ml$/"
     ]
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Collections installed from a GitHub release artifact, which the ansible-galaxy manager skips as an unsupported type. Releases are looked up rather than tags, so a tag whose release failed is never proposed; every occurrence of the version in the URL is replaced",
+      "managerFilePatterns": [
+        "/(^|/)requirements(\\.ansible)?\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "https://github\\.com/(?<depName>[^/\\s]+/[^/\\s]+)/releases/download/(?<currentValue>[^/\\s]+)/[^/\\s]+\\.tar\\.gz"
+      ],
+      "datasourceTemplate": "github-releases"
+    }
+  ],
   "prHourlyLimit": 0,
   "prConcurrentLimit": 5,
   "labels": [
@@ -29,7 +43,7 @@
       "overrideDatasource": "git-tags"
     },
     {
-      "description": "One PR per run for every minor and patch update, across ansible-galaxy, devbox and pep621; each major update keeps a PR of its own",
+      "description": "One PR per run for every minor and patch update, across every manager; each major update keeps a PR of its own",
       "matchUpdateTypes": [
         "minor",
         "patch"

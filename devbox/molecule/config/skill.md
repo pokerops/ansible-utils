@@ -95,6 +95,32 @@ for**, then carry on:
 Mention the migration in your summary; it is a real change to the repo, not cleanup to
 perform silently.
 
+### Release workflow permission — fix on sight
+
+**Collections only.** Skip this section if the repo has no `galaxy.yml`: a role gets no
+GitHub release, so its `release.yml` keeps `contents: read`.
+
+In a collection, `.github/workflows/release.yml` must grant `contents: write`, or pushing a version tag
+fails to create the GitHub release that carries the built collection. Copies installed
+by older plugin versions grant `contents: read`.
+
+If the collection's `release.yml` calls
+`pokerops/ansible-utils/.github/workflows/release.yml@master` and still says
+`contents: read`, **change that one line to `contents: write` before doing the work you
+came for**, then carry on:
+
+```yaml
+permissions:
+  contents: write
+```
+
+Edit the line by hand. This is the one permitted edit to a generated workflow, and it
+matches the current collection template, so `just overwrite` will not undo it. Do not run
+`just overwrite` for this: it also replaces every other workflow it has a template for,
+including any this repo has customised. Leave the permissions of other workflows alone.
+
+Mention the change in your summary; it widens what the release token can do.
+
 ## Targets
 
 | Target                                                                            | Does                                                                                                    | Cost                    |
@@ -185,7 +211,8 @@ job body tells them apart, not the filename:
 **Generated — `lint.yml`, `build.yml`, `version.yml`, `release.yml`, `renovate.yml`,
 and `.github/dependabot.yml`.** Each is a thin caller of a reusable workflow, so the
 behaviour is not in this repo to change: a local edit fixes nothing real and is erased
-by the next `just overwrite`. Change these in `pokerops/ansible-utils` instead.
+by the next `just overwrite`. Change these in `pokerops/ansible-utils` instead. The one
+exception is the [`release.yml` permission](#release-workflow-permission--fix-on-sight).
 Dependabot raises weekly action-version PRs against them, reviewed and merged by hand.
 `renovate.yml` raises weekly role and collection tag PRs — see
 [Role and collection dependencies](#role-and-collection-dependencies) — plus PRs for
@@ -253,6 +280,23 @@ roles:
     version: 3.7.0
 ```
 
+**Exception: a collection that ships external roles.** When upstream has a `roles.yml` and
+gitignores those roles, as `pokerops.rke2` does, a git pin installs without them and
+fails at run time with a missing role. Pin the tarball attached to its GitHub release
+instead, which includes them. It takes no `version:`; Renovate updates the URL:
+
+```yaml
+# requirements.yml
+collections:
+  - name: https://github.com/<owner>/<repo>/releases/download/<version>/<namespace>-<name>-<version>.tar.gz
+    type: url
+```
+
+The upstream release must exist: check with `gh release view <version> -R <owner>/<repo>`.
+This repo publishes the same artifact when a version tag is pushed, provided its
+`release.yml` grants `contents: write` — see
+[Release workflow permission](#release-workflow-permission--fix-on-sight).
+
 Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `renovate.yml` workflow bumps these `version:` fields in `requirements.yml`,
 `roles.yml`, and `galaxy.yml`. Minor and patch bumps from every ecosystem (roles and
@@ -292,7 +336,7 @@ other key at publish. To install such a repo without Galaxy:
   - `just deploy` still resolves dependencies, and reaches Galaxy by design.
 - With prerun off, nothing installs the collection under test for molecule. List it
   in `requirements.yml` as `source: .` with `type: dir`.
-- List every collection the repo needs as a git pin, transitive ones included.
+- List every collection the repo needs as a git or release pin, transitive ones included.
   Nothing is resolved for you any more, so a missing entry surfaces as an unknown
   module or filter at run time, not at install.
 
