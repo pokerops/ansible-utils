@@ -6,6 +6,7 @@ ignore: |
   .devbox/
   .venv/
   .ansible/
+  .nox/
   ansible_collections/
   roles/
   *.j2.yml
