@@ -106,7 +106,8 @@ Consuming repositories should:
    exists.
 3. Set up appropriate secrets for Galaxy publishing (`GALAXY_API_KEY`)
 4. Grant `contents: write` in the `release.yml` that calls the release workflow, so it
-   can create GitHub releases. `just overwrite` installs a version that does
+   can create GitHub releases. New installs do; in an older copy, change
+   `contents: read` by hand, since `just overwrite` also replaces customised workflows
 
 Example workflow reference:
 
