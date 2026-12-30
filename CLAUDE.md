@@ -223,6 +223,9 @@ with `type: url`, and Galaxy is not involved.
   every repository that still has the old `contents: read` template. Without it, only
   the `github` job fails there, with a message naming the missing permission.
 - An artifact that is already published is never replaced.
+- Roles get no GitHub release. A role is complete in git, so a git tag already installs
+  all of it; the `github` job skips its steps when there is no `galaxy.yml`. The template
+  is shared, so new role repositories still get `contents: write`, which they do not use.
 
 ### `requirements` Installs With `--force`, Never `--force-with-deps`
 

@@ -97,11 +97,14 @@ perform silently.
 
 ### Release workflow permission — fix on sight
 
-`.github/workflows/release.yml` must grant `contents: write`, or pushing a version tag
+**Collections only.** Skip this section if the repo has no `galaxy.yml`: a role gets no
+GitHub release, so its `release.yml` works with either permission. Leave it as it is.
+
+In a collection, `.github/workflows/release.yml` must grant `contents: write`, or pushing a version tag
 fails to create the GitHub release that carries the built collection. Copies installed
 by older plugin versions grant `contents: read`.
 
-If this repo's `release.yml` calls
+If the collection's `release.yml` calls
 `pokerops/ansible-utils/.github/workflows/release.yml@master` and still says
 `contents: read`, **change that one line to `contents: write` before doing the work you
 came for**, then carry on:

@@ -11,27 +11,32 @@ concurrency:
   cancel-in-progress: true
 # The jobs are independent, so a Galaxy outage does not hold back the GitHub release
 jobs:
+  # Collections only: a role is complete in git, so its steps are skipped without a galaxy.yml.
   # Needs "contents: write" from the calling workflow. Do not request it here: GitHub
   # refuses to start the whole run, galaxy job included, for a caller that grants less
   github:
     name: github
     runs-on: ubuntu-latest
     steps:
+      - name: Check out the codebase
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
       - name: Build collection
+        if: hashFiles('galaxy.yml') != ''
         uses: pokerops/ansible-utils@master
         with:
+          checkout: "false"
           run: "just build"
           cache: "false"
 
       - name: Publish GitHub release
+        if: hashFiles('galaxy.yml') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          if [ ! -f galaxy.yml ]; then
-            echo "No galaxy.yml found, skipping GitHub release"
-            exit 0
-          fi
           VERSION=$(yq -r '.version' galaxy.yml)
           if [ "${TAG}" != "${VERSION}" ]; then
             echo "::error::Tag '${TAG}' does not match galaxy.yml version '${VERSION}'"
