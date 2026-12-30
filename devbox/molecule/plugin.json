@@ -29,11 +29,12 @@
     "{{.Virtenv}}/.ansible-lint.yml": "config/.ansible-lint.yml",
     "{{.Virtenv}}/molecule-no-deps.yml": "config/molecule-no-deps.yml",
     "{{.Virtenv}}/action_all_lint.yml": "config/lint.yml",
-    "{{.Virtenv}}/action_all_release.yml": "config/release.yml",
     "{{.Virtenv}}/action_all_renovate.yml": "config/renovate.yml",
     "{{.Virtenv}}/action_collection_build.yml": "config/build.yml",
+    "{{.Virtenv}}/action_collection_release.yml": "config/release-collection.yml",
     "{{.Virtenv}}/action_collection_version.yml": "config/version.yml",
     "{{.Virtenv}}/action_role_molecule.yml": "config/molecule.yml",
+    "{{.Virtenv}}/action_role_release.yml": "config/release-role.yml",
     "{{.Virtenv}}/config_all_dependabot.yml": "config/dependabot.yml",
     "{{.Virtenv}}/skill_pokerops_ansible.md": "config/skill.md"
   },

@@ -98,7 +98,7 @@ perform silently.
 ### Release workflow permission — fix on sight
 
 **Collections only.** Skip this section if the repo has no `galaxy.yml`: a role gets no
-GitHub release, so its `release.yml` works with either permission. Leave it as it is.
+GitHub release, so its `release.yml` keeps `contents: read`.
 
 In a collection, `.github/workflows/release.yml` must grant `contents: write`, or pushing a version tag
 fails to create the GitHub release that carries the built collection. Copies installed
@@ -115,7 +115,7 @@ permissions:
 ```
 
 Edit the line by hand. This is the one permitted edit to a generated workflow, and it
-matches the current template, so `just overwrite` will not undo it. Do not run
+matches the current collection template, so `just overwrite` will not undo it. Do not run
 `just overwrite` for this: it also replaces every other workflow it has a template for,
 including any this repo has customised. Leave the permissions of other workflows alone.
 

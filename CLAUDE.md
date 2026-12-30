@@ -80,7 +80,7 @@ toolchain. Exercise those recipes in the consumer projects under `tests/` instea
   - `molecule/` - Molecule testing configuration
     - `config/` - justfile, pyproject.toml, workflow and skill templates (plus a
       deprecated `Makefile`)
-    - `config/{build,lint,release,renovate,version,molecule}.yml` - Workflow templates installed
+    - `config/{build,lint,release-collection,release-role,renovate,version,molecule}.yml` - Workflow templates installed
       into consuming repositories as `.github/workflows/*`
     - `config/dependabot.yml` - Dependabot config installed into consuming repositories
       as `.github/dependabot.yml`
@@ -224,8 +224,11 @@ with `type: url`, and Galaxy is not involved.
   the `github` job fails there, with a message naming the missing permission.
 - An artifact that is already published is never replaced.
 - Roles get no GitHub release. A role is complete in git, so a git tag already installs
-  all of it; the `github` job skips its steps when there is no `galaxy.yml`. The template
-  is shared, so new role repositories still get `contents: write`, which they do not use.
+  all of it; the `github` job skips its steps when there is no `galaxy.yml`.
+- The caller template is split for the permission alone: `release-collection.yml` grants
+  `contents: write`, `release-role.yml` keeps `contents: read`. Keep them otherwise
+  identical. A single `read` template would not do, because `just overwrite` would take
+  the permission away from collections again.
 
 ### `requirements` Installs With `--force`, Never `--force-with-deps`
 
