@@ -253,6 +253,23 @@ roles:
     version: 3.7.0
 ```
 
+**Exception: a collection that ships external roles.** When upstream has a `roles.yml` and
+gitignores those roles, as `pokerops.rke2` does, a git pin installs without them and
+fails at run time with a missing role. Pin the tarball attached to its GitHub release
+instead, which includes them. It takes no `version:`; Renovate updates the URL:
+
+```yaml
+# requirements.yml
+collections:
+  - name: https://github.com/<owner>/<repo>/releases/download/<version>/<namespace>-<name>-<version>.tar.gz
+    type: url
+```
+
+The upstream release must exist: check with `gh release view <version> -R <owner>/<repo>`.
+This repo publishes the same artifact when a version tag is pushed, provided its
+`release.yml` grants `contents: write`. If it still says `contents: read`, refresh it with
+`just overwrite`, minding the repo-owned files as described above.
+
 Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `renovate.yml` workflow bumps these `version:` fields in `requirements.yml`,
 `roles.yml`, and `galaxy.yml`. Minor and patch bumps from every ecosystem (roles and
@@ -292,7 +309,7 @@ other key at publish. To install such a repo without Galaxy:
   - `just deploy` still resolves dependencies, and reaches Galaxy by design.
 - With prerun off, nothing installs the collection under test for molecule. List it
   in `requirements.yml` as `source: .` with `type: dir`.
-- List every collection the repo needs as a git pin, transitive ones included.
+- List every collection the repo needs as a git or release pin, transitive ones included.
   Nothing is resolved for you any more, so a missing entry surfaces as an unknown
   module or filter at run time, not at install.
 

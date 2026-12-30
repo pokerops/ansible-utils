@@ -13,6 +13,8 @@ collections:
   - name: https://github.com/ansible-collections/ansible.utils.git
     type: git
     version: v6.0.3
+  - name: https://github.com/prometheus-community/ansible/releases/download/0.29.2/prometheus-prometheus-0.29.2.tar.gz
+    type: url
 roles:
   - name: mongodb_repo
     src: https://github.com/nephelaiio/ansible-role-mongodb-repo.git

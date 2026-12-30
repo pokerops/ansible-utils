@@ -9,14 +9,58 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+# The jobs are independent, so a Galaxy outage does not hold back the GitHub release
 jobs:
-  release:
-    name: release
+  # Needs "contents: write" from the calling workflow. Do not request it here: GitHub
+  # refuses to start the whole run, galaxy job included, for a caller that grants less
+  github:
+    name: github
+    runs-on: ubuntu-latest
+    steps:
+      - name: Build collection
+        uses: pokerops/ansible-utils@master
+        with:
+          run: "just build"
+          cache: "false"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [ ! -f galaxy.yml ]; then
+            echo "No galaxy.yml found, skipping GitHub release"
+            exit 0
+          fi
+          VERSION=$(yq -r '.version' galaxy.yml)
+          if [ "${TAG}" != "${VERSION}" ]; then
+            echo "::error::Tag '${TAG}' does not match galaxy.yml version '${VERSION}'"
+            exit 1
+          fi
+          ARTIFACT="$(yq -r '.namespace' galaxy.yml)-$(yq -r '.name' galaxy.yml)-${VERSION}.tar.gz"
+          if ASSETS=$(gh release view "${TAG}" --json assets --jq '.assets[].name' 2>/dev/null); then
+            # Consumers may already have installed a published artifact, never replace it
+            if grep -qxF "${ARTIFACT}" <<< "${ASSETS}"; then
+              echo "Release ${TAG} already has ${ARTIFACT}"
+              exit 0
+            fi
+            PUBLISH=(gh release upload "${TAG}" "${ARTIFACT}")
+          else
+            # The release stays a draft until the upload completes, so it is never visible without its artifact
+            PUBLISH=(gh release create "${TAG}" "${ARTIFACT}" --verify-tag --title "${TAG}" --generate-notes)
+          fi
+          if ! "${PUBLISH[@]}"; then
+            echo "::error::Could not publish ${ARTIFACT}, check that the calling workflow grants 'contents: write'"
+            exit 1
+          fi
+
+  galaxy:
+    name: galaxy
     runs-on: ubuntu-latest
     env:
       GALAXY_API_KEY: "${{ secrets.GALAXY_API_KEY }}"
     steps:
-      - name: Set up repository
+      - name: Publish to Ansible Galaxy
         uses: pokerops/ansible-utils@master
         with:
           run: "just publish"

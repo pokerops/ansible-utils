@@ -8,7 +8,7 @@ This repository provides standardized CI/CD workflows for Ansible collections an
 
 - **Build workflows** - Collection build and validation
 - **Lint workflows** - YAML and Ansible linting
-- **Release workflows** - Automated publishing to Ansible Galaxy
+- **Release workflows** - Automated publishing to GitHub releases and Ansible Galaxy
 - **Version workflows** - Collection version validation
 
 The workflows are designed to be consumed by other repositories via `workflow_call`.
@@ -63,7 +63,7 @@ Consumed downstream via `workflow_call`:
 
 - `build.yml` - Collection build and validation
 - `lint.yml` - YAML and Ansible linting
-- `release.yml` - Publishing to Ansible Galaxy
+- `release.yml` - Publishing to GitHub releases and Ansible Galaxy
 - `version.yml` - Collection version validation for PRs
 
 `devbox.yml` and `dependencies.yml` are this repository's own CI, not reusable.
@@ -105,6 +105,8 @@ Consuming repositories should:
    only creates files that are missing, so it will not update a workflow that already
    exists.
 3. Set up appropriate secrets for Galaxy publishing (`GALAXY_API_KEY`)
+4. Grant `contents: write` in the `release.yml` that calls the release workflow, so it
+   can create GitHub releases. `just overwrite` installs a version that does
 
 Example workflow reference:
 

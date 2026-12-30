@@ -184,7 +184,7 @@ Renovate resolves their tags from git. Bare Galaxy names carry no `version`, so
 Renovate skips them; they have to be converted by hand, because mapping a Galaxy name
 to its source repository needs Galaxy.
 
-Three things in `renovate/ansible.json` must not be removed:
+These things in `renovate/ansible.json` must not be removed:
 
 - `managerFilePatterns` adds `roles.yml`. The `ansible-galaxy` manager's default
   pattern only matches `galaxy.yml` and `requirements.yml`, so without it every role
@@ -194,13 +194,35 @@ Three things in `renovate/ansible.json` must not be removed:
   datasource cannot resolve. It reports `no-result` at debug level, with no warning, and
   proposes nothing. `just renovate-test` fails if this rule goes missing; that failure
   was checked by deleting the rule.
-- `enabledManagers` (`ansible-galaxy`, `devbox`, `pep621`). It keeps Renovate off
+- The `customManagers` entry for GitHub release URLs. The `ansible-galaxy` manager skips
+  `type: url` collections as `unsupported`. It looks up releases, not tags, so a tag
+  whose release failed is never proposed.
+- `enabledManagers` (`ansible-galaxy`, `devbox`, `pep621`, `custom.regex`). A repository
+  that sets its own replaces this list, it does not extend it; `custom.regex` is here so
+  that downstream `customManagers`, which do merge, work without that. It keeps Renovate off
   GitHub Actions, which Dependabot owns, so the two never race on the same file.
   `just update` overlaps `pep621` on purpose: it is the manual bulk path, Renovate
   the scheduled one.
 - The devbox `latest` rule. The devbox manager reads `latest` as a version and
   proposes swapping it for a fixed one (`just@latest` → `0.11.2` as a "minor"), so
   `latest` entries are disabled and keep floating with `devbox.lock`.
+
+### Releases Publish the Built Collection to GitHub
+
+A git install of a collection only contains what is committed. Collections such as
+`pokerops.rke2` gitignore the external roles listed in `roles.yml`, so a git pin
+installs them without those roles. `release.yml` therefore attaches the tarball from
+`just build`, which has the roles, to a GitHub release for the tag. Consumers install it
+with `type: url`, and Galaxy is not involved.
+
+- The `github` and `galaxy` jobs are independent, so either can fail without holding
+  back the other.
+- The `github` job must not declare `permissions`. Consumers call this workflow at
+  `@master`, and GitHub rejects the entire run when a called job requests more than its
+  caller grants, so a declared `contents: write` would also stop Galaxy publishing in
+  every repository that still has the old `contents: read` template. Without it, only
+  the `github` job fails there, with a message naming the missing permission.
+- An artifact that is already published is never replaced.
 
 ### `requirements` Installs With `--force`, Never `--force-with-deps`
 
