@@ -321,8 +321,10 @@ declared in this repo's `galaxy.yml` or in an upstream collection's. Keep `galax
 dependencies as `namespace.name` regardless, because Galaxy's importer rejects any
 other key at publish. To install such a repo without Galaxy:
 
-- Set `ANSIBLE_GALAXY_DISABLE` to `true` in the `env` of `devbox.json`. `just
-  requirements` then passes `--no-deps` and installs exactly what is listed.
+- Set `ANSIBLE_GALAXY_DISABLE` to `${ANSIBLE_GALAXY_DISABLE:-true}` in the `env` of
+  `devbox.json`. `just requirements` then passes `--no-deps` and installs exactly what is
+  listed. Do not write a literal `true`: devbox lets it replace the outer environment, so
+  neither a shell nor the release workflow can override it. Change it when you find it.
   `REQUIREMENTS_NO_DEPS` is the deprecated name of the same setting. It still works
   when the new one is unset; rename it when you find it.
 - Every other recipe follows the same setting, so nothing else needs configuring:
@@ -336,9 +338,10 @@ other key at publish. To install such a repo without Galaxy:
     `--no-deps`, then runs `ansible-lint --offline`.
   - `just local` installs the collection with `--no-deps`.
   - `just publish` still builds, then skips the push to Galaxy and succeeds, so a
-    version tag produces only the GitHub release. That version stays off Galaxy:
-    re-running the release reads the same `devbox.json` from the tag. To resume
-    publishing, remove the setting and tag a new version.
+    version tag produces only the GitHub release. To resume publishing without a commit,
+    set the GitHub repository or organization variable `ANSIBLE_GALAXY_DISABLE` to
+    `false`; the release workflow reads it, other workflows do not. A tag whose
+    `devbox.json` has a literal `true` ignores the variable and stays off Galaxy.
   - `just deploy` still resolves dependencies, and reaches Galaxy by design.
 - With prerun off, nothing installs the collection under test for molecule. List it
   in `requirements.yml` as `source: .` with `type: dir`.

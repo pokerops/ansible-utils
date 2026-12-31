@@ -9,6 +9,10 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+# Read from the caller's repository or organization variables. Do not add a default: it would
+# override the one in the caller's devbox.json. Unset arrives empty, which devbox.json and just ignore
+env:
+  ANSIBLE_GALAXY_DISABLE: ${{ vars.ANSIBLE_GALAXY_DISABLE }}
 # The jobs are independent, so a Galaxy outage does not hold back the GitHub release
 jobs:
   # Collections only: a role is complete in git, so its steps are skipped without a galaxy.yml.
