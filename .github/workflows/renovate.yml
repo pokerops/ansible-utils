@@ -39,7 +39,7 @@ jobs:
           EOF
 
       - name: Run renovate
-        uses: renovatebot/github-action@v48.0.2
+        uses: renovatebot/github-action@v48.0.4
         with:
           # Keep in step with RENOVATE_VERSION in the root justfile
           renovate-version: 45.32.4
