@@ -272,9 +272,19 @@ check the whole justfile when adding one.
 alike. Galaxy does not accept uploads while it is in limited functionality mode
 (<https://forum.ansible.com/t/galaxy-ansible-com-is-in-limited-functionality-mode/47041>),
 which failed the `galaxy` job of `release.yml` on every tag. The check lives in the
-recipe, not the workflow, because the setting comes from the consumer's `devbox.json`.
-A version tagged while it is on is never published to Galaxy: re-running the release
-reads the same `devbox.json` from the tag.
+recipe, not the workflow, because the default comes from the consumer's `devbox.json`.
+
+`release.yml` maps the caller's `ANSIBLE_GALAXY_DISABLE` repository or organization
+variable into the environment of both jobs, so publishing can be switched without a
+commit. The caller cannot do it: `env` is not passed to a reusable workflow, `vars` is.
+Precedence is the GitHub variable, then `devbox.json`, then the justfile's `false`:
+
+- Consumers write `${ANSIBLE_GALAXY_DISABLE:-true}` in `devbox.json`. A literal `true`
+  there replaces the outer environment, so the variable has no effect and a tag that
+  carries it is never published to Galaxy.
+- Never give the mapping a default. It would always be set, and override `devbox.json`.
+- An undefined variable arrives as an empty string, so the justfile treats empty as
+  unset. Otherwise it would mask `REQUIREMENTS_NO_DEPS` and publish to Galaxy.
 
 Molecule needs `prerun: false` and `dependency.options.no-deps: true`. Its prerun
 (ansible-compat `prepare_environment`) installs `requirements.yml` itself with
