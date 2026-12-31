@@ -321,8 +321,10 @@ declared in this repo's `galaxy.yml` or in an upstream collection's. Keep `galax
 dependencies as `namespace.name` regardless, because Galaxy's importer rejects any
 other key at publish. To install such a repo without Galaxy:
 
-- Set `REQUIREMENTS_NO_DEPS` to `true` in the `env` of `devbox.json`. `just
+- Set `ANSIBLE_GALAXY_DISABLE` to `true` in the `env` of `devbox.json`. `just
   requirements` then passes `--no-deps` and installs exactly what is listed.
+  `REQUIREMENTS_NO_DEPS` is the deprecated name of the same setting. It still works
+  when the new one is unset; rename it when you find it.
 - Every other recipe follows the same setting, so nothing else needs configuring:
   - Every molecule recipe (`test`, `converge`, `destroy`, `reset`, `login`,
     `just molecule ...`) passes a base config that sets `prerun: false` and
@@ -333,6 +335,10 @@ other key at publish. To install such a repo without Galaxy:
   - `just lint` installs the listed collections and the collection itself with
     `--no-deps`, then runs `ansible-lint --offline`.
   - `just local` installs the collection with `--no-deps`.
+  - `just publish` still builds, then skips the push to Galaxy and succeeds, so a
+    version tag produces only the GitHub release. That version stays off Galaxy:
+    re-running the release reads the same `devbox.json` from the tag. To resume
+    publishing, remove the setting and tag a new version.
   - `just deploy` still resolves dependencies, and reaches Galaxy by design.
 - With prerun off, nothing installs the collection under test for molecule. List it
   in `requirements.yml` as `source: .` with `type: dir`.
@@ -390,7 +396,8 @@ Details that bite:
 
 ## Do not run these unprompted
 
-`just publish` (pushes to Ansible Galaxy, needs `GALAXY_API_KEY`), `just deploy` and
+`just publish` (pushes to Ansible Galaxy, needs `GALAXY_API_KEY`, skipped when
+`ANSIBLE_GALAXY_DISABLE=true`), `just deploy` and
 `just local` (overwrite the user's globally installed collections), `just clean` and
 `just reset` (discard this repo's ansible cache, forcing a slow re-download).
 
@@ -399,5 +406,5 @@ Details that bite:
 `MOLECULE_SCENARIO` (default `default`), `MOLECULE_LOGDIR`, `MOLECULE_DOCKER_IMAGE`,
 `MOLECULE_DOCKER_COMMAND`, `MOLECULE_KVM_IMAGE`, `UBUNTU_RELEASE` (default `noble`),
 `GALAXY_PATH` (default `galaxy.yml`), `GALAXY_API_KEY`, `DEVBOX_PROJECT_ROOT`,
-`BASE_SHA` / `HEAD_SHA` for `version-check`, `REQUIREMENTS_NO_DEPS` (default `false`;
-`true` installs collections with `--no-deps`, see above).
+`BASE_SHA` / `HEAD_SHA` for `version-check`, `ANSIBLE_GALAXY_DISABLE` (default `false`;
+`true` installs collections with `--no-deps` and skips publishing to Galaxy, see above).

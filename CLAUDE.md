@@ -247,7 +247,7 @@ The same one-flag fix went into the frozen `config/Makefile`. The `build (make)`
 job still runs its `requirements` target, so leaving it would keep CI failing. It
 adds no recipe.
 
-### `REQUIREMENTS_NO_DEPS` Is Opt-In
+### `ANSIBLE_GALAXY_DISABLE` Is Opt-In
 
 `pokerops.rke2` cannot install without Galaxy under `--force`. Its own `galaxy.yml`,
 and those of `nephelaiio.consul` and `nephelaiio.libvirt`, declare
@@ -256,13 +256,25 @@ splits every dependency name on `.` and rejects anything but `namespace.name` at
 publish. Stripping the entries from `galaxy.yml` would work, but it would also stop
 Galaxy users of those collections from getting their dependencies, permanently.
 
-`REQUIREMENTS_NO_DEPS=true` makes `requirements` pass `--no-deps`, which installs
+`REQUIREMENTS_NO_DEPS` is the deprecated name of this setting. The justfile uses it as
+the default for `ANSIBLE_GALAXY_DISABLE`, so the new name wins when both are set.
+Recipes read only the new one.
+
+`ANSIBLE_GALAXY_DISABLE=true` makes `requirements` pass `--no-deps`, which installs
 exactly what is listed and resolves nothing. It is off by default, so a repo that has
 not converted to git pins keeps resolving through Galaxy; a converted repo sets it in
 `devbox.json` `env` and lists its whole dependency closure. Every recipe that calls
 `ansible-galaxy`, `ansible-lint` or `molecule` must honour it; `deploy` is the only
 exception. A recipe that does not was the cause of every downstream issue here, so
 check the whole justfile when adding one.
+
+`publish` builds, then skips the Galaxy push and exits 0, for collections and roles
+alike. Galaxy does not accept uploads while it is in limited functionality mode
+(<https://forum.ansible.com/t/galaxy-ansible-com-is-in-limited-functionality-mode/47041>),
+which failed the `galaxy` job of `release.yml` on every tag. The check lives in the
+recipe, not the workflow, because the setting comes from the consumer's `devbox.json`.
+A version tagged while it is on is never published to Galaxy: re-running the release
+reads the same `devbox.json` from the tag.
 
 Molecule needs `prerun: false` and `dependency.options.no-deps: true`. Its prerun
 (ansible-compat `prepare_environment`) installs `requirements.yml` itself with
@@ -292,7 +304,7 @@ broken configurations pass.
 dependency resolution, then installs every `galaxy.yml` dependency one by one, and
 either step reaches Galaxy for a `"*"` dependency on a collection the `ansible`
 package does not bundle. pokerops.rke2's lint failed that way on a 503. With
-`REQUIREMENTS_NO_DEPS=true`, `lint` installs `requirements.yml` and the collection
+`ANSIBLE_GALAXY_DISABLE=true`, `lint` installs `requirements.yml` and the collection
 itself with `--no-deps`, then runs `ansible-lint --offline`. Offline mode skips that
 preparation entirely, including the install of the collection under lint, which is
 why `lint` installs it rather than relying on a `source: .` entry. Checked in
