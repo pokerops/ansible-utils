@@ -31,9 +31,6 @@ MOLECULE_DOCKER_IMAGE := env_var_or_default("MOLECULE_DOCKER_IMAGE", "")
 MOLECULE_DOCKER_COMMAND := env_var_or_default("MOLECULE_DOCKER_COMMAND", "")
 CLOUDFLARE_EMAIL := env_var_or_default("CLOUDFLARE_EMAIL", "")
 CLOUDFLARE_API_TOKEN := env_var_or_default("CLOUDFLARE_API_TOKEN", "")
-R2_ACCESS_KEY_ID := env_var_or_default("R2_ACCESS_KEY_ID", "")
-R2_ACCOUNT_ID := env_var_or_default("R2_ACCOUNT_ID", "")
-R2_SECRET_ACCESS_KEY := env_var_or_default("R2_SECRET_ACCESS_KEY", "")
 
 GITHUB_REPOSITORY := env_var_or_default("GITHUB_REPOSITORY", `git config --get remote.origin.url | sed -E 's#(git@|https://|http://)[^/:]+[:/](.+?)(\.git)?$#\2#'`)
 

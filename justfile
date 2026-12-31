@@ -127,7 +127,8 @@ renovate-test:
         tail -n 50 "${WORKDIR}/renovate.log"
         exit 1
     fi
-    # One row per pinned dependency; dir collections, devbox "latest" and
+    # One row per pinned dependency; dir collections, url collections as the ansible-galaxy
+    # manager sees them (the regex manager reports those), devbox "latest" and
     # requires-python are skipped by design and must stay out of the count
     RESULTS=$(grep '^{' "${WORKDIR}/renovate.log" | jq -r '
         select(.msg == "packageFiles with updates")
@@ -139,7 +140,7 @@ renovate-test:
            ((.updates // []) | map(.newValue) | join(",")), (.skipReason // "")]
         | @tsv')
     printf '%s\n' "${RESULTS}" | column -t -s $'\t'
-    EXPECTED=$(( $(cat tests/renovate/*.yml | grep -cE '^[[:space:]]+version:') \
+    EXPECTED=$(( $(cat tests/renovate/*.yml | grep -cE '^[[:space:]]+version:|/releases/download/') \
         + $(jq '[.packages[] | select(. != "latest")] | length' tests/renovate/devbox/devbox.json) \
         + $(grep -cE '^[[:space:]]+"[^"]+==' tests/renovate/python/pyproject.toml) ))
     FOUND=$(printf '%s\n' "${RESULTS}" | grep -c . || true)
