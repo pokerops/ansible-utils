@@ -1,5 +1,5 @@
 ---
-# Passed to molecule as a base config when REQUIREMENTS_NO_DEPS=true; each
+# Passed to molecule as a base config when ANSIBLE_GALAXY_DISABLE=true; each
 # scenario's molecule.yml is merged on top. prerun installs requirements.yml
 # through ansible-compat with dependency resolution, independently of the
 # dependency step, so both settings are needed to keep Galaxy off the path.

@@ -104,7 +104,8 @@ Consuming repositories should:
    generates them). Use `just overwrite` rather than `just init` to refresh: `init`
    only creates files that are missing, so it will not update a workflow that already
    exists.
-3. Set up appropriate secrets for Galaxy publishing (`GALAXY_API_KEY`)
+3. Set up appropriate secrets for Galaxy publishing (`GALAXY_API_KEY`), or set
+   `ANSIBLE_GALAXY_DISABLE` to `true` in the `env` of `devbox.json` to skip it
 4. For collections, grant `contents: write` in the `release.yml` that calls the release workflow, so it
    can create GitHub releases. New installs do; in an older copy, change
    `contents: read` by hand, since `just overwrite` also replaces customised workflows
