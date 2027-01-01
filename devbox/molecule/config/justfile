@@ -92,19 +92,21 @@ _install-actions force:
         done
     fi
 
+# Renovate owns action updates now. The blob hash is the one template this plugin ever
+# installed; a customised file is the repository's to remove
 [private]
-_install-configs force:
+_remove-dependabot:
     #!/usr/bin/env bash
-    mkdir -p .github
-    echo "Processing common configs"
-    for config in {{.Virtenv}}/config_all_*.yml; do
-        CONFIG_SOURCE=$(basename "${config}")
-        CONFIG_PATH=".github/${CONFIG_SOURCE#config_all_}"
-        if [ {{ "{{force}}" }} = "true" ] || [ ! -f "${CONFIG_PATH}" ]; then
-            echo "Installing config to ${CONFIG_PATH}"
-            cp -a "${config}" "${CONFIG_PATH}" || true
-        fi
-    done
+    CONFIG_PATH=".github/dependabot.yml"
+    if [ ! -f "${CONFIG_PATH}" ]; then
+        exit 0
+    fi
+    if [ "$(git hash-object --no-filters "${CONFIG_PATH}")" = "a90c77b7aec4dcfc3a3a7ef6a766dba1c3f416dd" ]; then
+        echo "Removing ${CONFIG_PATH}, superseded by renovate"
+        rm -f "${CONFIG_PATH}"
+    else
+        echo "Keeping customised ${CONFIG_PATH}; remove its github-actions entry, renovate covers it"
+    fi
 
 [private]
 _install-skills:
@@ -125,8 +127,8 @@ _install-skills:
             "*" > "${SKILL_PATH}/.gitignore"
     done
 
-init: (_install-actions "false") (_install-configs "false") _install-skills
-overwrite: (_install-actions "true") (_install-configs "true") _install-skills
+init: (_install-actions "false") _remove-dependabot _install-skills
+overwrite: (_install-actions "true") _remove-dependabot _install-skills
 
 sync:
     @${UV_SYNC}

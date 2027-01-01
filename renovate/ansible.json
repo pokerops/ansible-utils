@@ -1,9 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Ansible role and collection tags resolved from git rather than Galaxy, plus devbox packages and python dependencies",
+  "description": "Ansible role and collection tags resolved from git rather than Galaxy, plus devbox packages, python dependencies, and GitHub Actions",
   "enabledManagers": [
     "ansible-galaxy",
     "devbox",
+    "github-actions",
     "pep621",
     "custom.regex"
   ],
@@ -49,6 +50,25 @@
         "patch"
       ],
       "groupName": "dependencies"
+    },
+    {
+      "description": "Every action update in one PR, majors included. Kept out of the dependencies group because pushing to .github/workflows needs a token with workflow permission, and a token without it must not hold back everything else",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "github actions",
+      "separateMajorMinor": false
+    },
+    {
+      "description": "Actions only: runner images, containers, and tool versions in workflows are choices of the repository that owns the workflow",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "!action",
+        "!workflow"
+      ],
+      "enabled": false
     },
     {
       "description": "Packages left on latest float with devbox.lock; renovate would replace latest with a fixed version",

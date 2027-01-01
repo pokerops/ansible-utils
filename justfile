@@ -129,20 +129,24 @@ renovate-test:
     fi
     # One row per pinned dependency; dir collections, url collections as the ansible-galaxy
     # manager sees them (the regex manager reports those), devbox "latest" and
-    # requires-python are skipped by design and must stay out of the count
+    # requires-python are skipped by design and must stay out of the count, and so are
+    # actions on a branch ref; runners, services, and tool versions in a workflow are
+    # disabled by the preset, and would break the count if that rule went missing
     RESULTS=$(grep '^{' "${WORKDIR}/renovate.log" | jq -r '
         select(.msg == "packageFiles with updates")
         | .config | to_entries[] | .key as $manager
         | .value[] | .packageFile as $file
         | .deps[]
         | select(.skipReason != "unsupported" and .skipReason != "disabled")
+        | select(($manager == "github-actions" and .currentValue == "master") | not)
         | [$manager, $file, .depName, (.currentValue | rtrimstr(" ")),
            ((.updates // []) | map(.newValue) | join(",")), (.skipReason // "")]
         | @tsv')
     printf '%s\n' "${RESULTS}" | column -t -s $'\t'
     EXPECTED=$(( $(cat tests/renovate/*.yml | grep -cE '^[[:space:]]+version:|/releases/download/') \
         + $(jq '[.packages[] | select(. != "latest")] | length' tests/renovate/devbox/devbox.json) \
-        + $(grep -cE '^[[:space:]]+"[^"]+==' tests/renovate/python/pyproject.toml) ))
+        + $(grep -cE '^[[:space:]]+"[^"]+==' tests/renovate/python/pyproject.toml) \
+        + $(grep -cE 'uses: .+@v[0-9]' tests/renovate/.github/workflows/ci.yml) ))
     FOUND=$(printf '%s\n' "${RESULTS}" | grep -c . || true)
     if [ "${FOUND}" -ne "${EXPECTED}" ]; then
         echo "Renovate extracted ${FOUND} pinned dependencies, fixtures pin ${EXPECTED}"
@@ -165,6 +169,19 @@ renovate-test:
     if [ -n "${CROSSED}" ]; then
         echo "Renovate proposed an update outside its python line:"
         printf '%s\n' "${CROSSED}"
+        exit 1
+    fi
+    # Action updates share one branch, majors included, apart from every other manager:
+    # a token that cannot push workflows must only cost the actions PR
+    BRANCHES=$(grep '^{' "${WORKDIR}/renovate.log" | jq -r '
+        select(.msg == "packageFiles with updates")
+        | .config | to_entries[] | (.key == "github-actions") as $actions
+        | .value[].deps[] | .updates[]?
+        | select((.branchName == "renovate/github-actions") != $actions)
+        | [.branchName, .newValue] | @tsv')
+    if [ -n "${BRANCHES}" ]; then
+        echo "Renovate mixed action updates with other branches:"
+        printf '%s\n' "${BRANCHES}"
         exit 1
     fi
     echo "All ${EXPECTED} pinned dependencies resolved an update within their python line"
