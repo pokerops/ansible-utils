@@ -1,0 +1,21 @@
+---
+# Fixture for `just renovate-test`: the version-tagged actions must be bumped, majors
+# included. The runner, service image, tool version, and branch refs must be left alone.
+name: ci
+on:
+  workflow_dispatch:
+jobs:
+  lint:
+    uses: pokerops/ansible-utils/.github/workflows/lint.yml@master
+  test:
+    runs-on: ubuntu-22.04
+    services:
+      redis:
+        image: redis:7.0.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: renovatebot/github-action@v48.0.2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.0"
+      - uses: pokerops/ansible-utils@master

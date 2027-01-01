@@ -74,20 +74,16 @@ toolchain. Exercise those recipes in the consumer projects under `tests/` instea
 - `.github/workflows/` - Reusable workflows consumed downstream via `workflow_call`
   (`build.yml`, `lint.yml`, `release.yml`, `renovate.yml`, `version.yml`), plus this
   repository's own CI (`devbox.yml`, `dependencies.yml`)
-- `.github/dependabot.yml` - Weekly `github-actions` version bumps for this repository,
-  covering `.github/workflows/*` and the root composite `action.yml`
 - `devbox/` - Devbox configuration and utilities
   - `molecule/` - Molecule testing configuration
     - `config/` - justfile, pyproject.toml, workflow and skill templates (plus a
       deprecated `Makefile`)
     - `config/{build,lint,release-collection,release-role,renovate,version,molecule}.yml` - Workflow templates installed
       into consuming repositories as `.github/workflows/*`
-    - `config/dependabot.yml` - Dependabot config installed into consuming repositories
-      as `.github/dependabot.yml`
     - `config/skill.md` - Claude Code skill installed into consuming repositories
     - `plugin.json` - Devbox plugin definition for molecule
 - `renovate/ansible.json` - Renovate preset for role and collection tags, devbox
-  packages, and python pins, consumed by the reusable `renovate.yml` as
+  packages, python pins, and GitHub Actions, consumed by the reusable `renovate.yml` as
   `github>pokerops/ansible-utils//renovate/ansible`
 - `renovate.json` - This repository's own Renovate rules (the python split); never
   shipped downstream
@@ -96,7 +92,7 @@ toolchain. Exercise those recipes in the consumer projects under `tests/` instea
     `playbooks/test.yml`, molecule scenario under `extensions/molecule/default/`)
   - `role/` - Minimal role (`meta/main.yml`, molecule scenario under
     `molecule/default/`)
-  - `renovate/` - Deliberately stale ansible, devbox, and python pins for
+  - `renovate/` - Deliberately stale ansible, devbox, python, and GitHub Actions pins for
     `just renovate-test`; not a devbox project, never installed from
 
 There is no `actions/` directory; the workflow definitions live in the two locations
@@ -145,18 +141,19 @@ entry in `plugin.json` under the right prefix:
 | `action_all_<n>.yml`        | `.github/workflows/<n>`       | always          |
 | `action_collection_<n>.yml` | `.github/workflows/<n>`       | `galaxy.yml`    |
 | `action_role_<n>.yml`       | `.github/workflows/<n>`       | `meta/main.yml` |
-| `config_all_<n>.yml`        | `.github/<n>`                 | always          |
 | `skill_<n>.md`              | `.claude/skills/<n>/SKILL.md` | always          |
 
-`config_all_*` exists because dependabot config must sit at `.github/dependabot.yml`,
-one level above `workflows/`. Only skills are force-refreshed; actions and configs are
-installed on `init` only when absent, and replaced on `overwrite`.
+Only skills are force-refreshed; actions are installed on `init` only when absent, and
+replaced on `overwrite`.
+
+Both recipes also delete a downstream `.github/dependabot.yml` left by an older plugin,
+see [Renovate Owns GitHub Actions](#renovate-owns-github-actions).
 
 Downstream the templates fall into two tiers, and `config/skill.md` documents the split
 so agents in consuming repositories stop treating them alike:
 
 - **Upstream-owned** — `lint.yml`, `build.yml`, `version.yml`, `release.yml`,
-  `renovate.yml`, `dependabot.yml`. Each is a single `uses:` line pointing at a reusable workflow here,
+  `renovate.yml`. Each is a single `uses:` line pointing at a reusable workflow here,
   so behaviour changes belong in `.github/workflows/` of this repository, never in the
   installed copy.
 - **Seeds** — `molecule.yml`. The consuming repository owns its runner, image matrix,
@@ -177,7 +174,7 @@ Adding a template means deciding which tier it belongs to and saying so in
 
 ### Renovate for Role and Collection Tags
 
-Ansible dependency bumps run through Renovate, not Dependabot, which has no Ansible
+Every dependency bump runs through Renovate, not Dependabot, which has no Ansible
 ecosystem. The design keeps Galaxy off both the install path and the update path:
 downstream entries are pinned as git `type: git` collections and git `src` roles, and
 Renovate resolves their tags from git. Bare Galaxy names carry no `version`, so
@@ -197,15 +194,46 @@ These things in `renovate/ansible.json` must not be removed:
 - The `customManagers` entry for GitHub release URLs. The `ansible-galaxy` manager skips
   `type: url` collections as `unsupported`. It looks up releases, not tags, so a tag
   whose release failed is never proposed.
-- `enabledManagers` (`ansible-galaxy`, `devbox`, `pep621`, `custom.regex`). A repository
-  that sets its own replaces this list, it does not extend it; `custom.regex` is here so
-  that downstream `customManagers`, which do merge, work without that. It keeps Renovate off
-  GitHub Actions, which Dependabot owns, so the two never race on the same file.
+- `enabledManagers` (`ansible-galaxy`, `devbox`, `pep621`, `github-actions`,
+  `custom.regex`). A repository that sets its own replaces this list, it does not extend
+  it; `custom.regex` is here so that downstream `customManagers`, which do merge, work without that.
   `just update` overlaps `pep621` on purpose: it is the manual bulk path, Renovate
   the scheduled one.
 - The devbox `latest` rule. The devbox manager reads `latest` as a version and
   proposes swapping it for a fixed one (`just@latest` → `0.11.2` as a "minor"), so
   `latest` entries are disabled and keep floating with `devbox.lock`.
+
+### Renovate Owns GitHub Actions
+
+Dependabot used to bump actions from a `.github/dependabot.yml` copied into every
+consuming repository, so changing its behaviour meant changing each copy. The rules now
+live in `renovate/ansible.json`, which the reusable `renovate.yml` reads from this
+repository's default branch, so a merge here reaches every consumer on its next run. Only
+the cron line in the installed `renovate.yml` stays per repository.
+
+- Every action update, majors included, goes into one `Update github actions` PR, as
+  Dependabot did. It is kept out of the `dependencies` group because GitHub rejects a
+  push that touches `.github/workflows/` unless the token has workflow permission.
+  Dependabot needed none. `RENOVATE_TOKEN` must be a classic PAT with the `workflow`
+  scope, or a fine-grained PAT or App token with _Workflows: write_. The fallback
+  `GITHUB_TOKEN` can never have it, so a repository without the secret gets no action
+  updates.
+- The `github-actions` manager also extracts `runs-on` images, containers, services, and
+  tool versions such as `python-version`. Dependabot never touched those, and a rule
+  disables them: they belong to the repository that owns the workflow. `renovate-version`
+  must not be bumped apart from `RENOVATE_VERSION` either.
+- Refs on `@master` get no update.
+- `bumpVersions` applies, so in a collection an actions PR also raises the `galaxy.yml`
+  patch version and passes `version-check`, which Dependabot PRs could not do.
+- A consuming repository that sets its own `enabledManagers`, as `pokerops.rke2` does,
+  must add `github-actions` to it, or nothing updates its actions.
+
+`init` and `overwrite` delete a downstream `.github/dependabot.yml` only when its blob
+hash is that of the one template ever shipped; a customised file is kept and reported.
+Until that runs, both bots open PRs for the same lines.
+
+`just renovate-test` covers the extraction, the disabled types, and the branch split. It
+does not push, so it says nothing about the token.
 
 ### Releases Publish the Built Collection to GitHub
 
@@ -379,7 +407,7 @@ so the bump is only observable on a real platform.
 
 ### One Minor/Patch PR, One PR per Major
 
-The preset puts every minor and patch update, from all three managers, in a single
+The preset puts every minor and patch update, GitHub Actions aside, in a single
 `dependencies` group titled `Update dependencies`. Each major update keeps its own PR,
 titled `Update dependency <name> to v<major>`. The titles carry no prefix:
 `semanticCommits: disabled` stops Renovate from adding `chore(deps):` in repositories
@@ -542,8 +570,8 @@ also without failing. Read the render output after touching a template that cont
 
 Re-rendering only _writes_ files; it never prunes. Deleting a `create_files` entry
 leaves its rendered copy in `.devbox/virtenv/molecule/` even after
-`rm .devbox/state.json && devbox install`, and because `_install-actions` /
-`_install-configs` glob by prefix, that orphan keeps installing downstream as though
+`rm .devbox/state.json && devbox install`, and because `_install-actions` globs by
+prefix, that orphan keeps installing downstream as though
 the template still existed. Removing a template means deleting the rendered file too:
 
 ```bash

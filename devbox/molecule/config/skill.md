@@ -95,6 +95,19 @@ for**, then carry on:
 Mention the migration in your summary; it is a real change to the repo, not cleanup to
 perform silently.
 
+### `.github/dependabot.yml` — remove on sight
+
+Renovate updates GitHub Actions now. Older plugin versions installed a
+`.github/dependabot.yml` for that, and while it remains both bots open PRs for the same
+lines. If this repo has one, run `just init` **before doing the work you came for**: it
+installs `renovate.yml` if that is missing and deletes the old file if it is unmodified.
+Then check for a root `renovate.json` with its own `enabledManagers`: that list replaces
+the preset's, so add `github-actions` to it or nothing updates the actions.
+
+`init` keeps a customised file and says so. Remove its `github-actions` entry by hand, and
+the whole file if nothing else is left in `updates`. Never add Dependabot back for
+actions. Mention the removal in your summary.
+
 ### Release workflow permission — fix on sight
 
 **Collections only.** Skip this section if the repo has no `galaxy.yml`: a role gets no
@@ -135,7 +148,7 @@ Mention the change in your summary; it widens what the release token can do.
 | `just login`                                                                      | shell into a running molecule instance                                                                  | —                       |
 | `just molecule <cmd> [args]`                                                      | escape hatch for any molecule subcommand                                                                | —                       |
 | `just build`                                                                      | `requirements`, then `ansible-galaxy collection build`                                                  | slow                    |
-| `just init`                                                                       | install _missing_ `.github/workflows/*` and `.github/dependabot.yml`; always refresh `.claude/skills/*` | free                    |
+| `just init`                                                                       | install _missing_ `.github/workflows/*`; drop old `dependabot.yml`; refresh `.claude/skills/*`          | free                    |
 | `just overwrite`                                                                  | same, but replace files that already exist — **including a customised `molecule.yml`**                  | free                    |
 | `just version-check`                                                              | compare `galaxy.yml` version against the PR base                                                        | free                    |
 
@@ -208,13 +221,17 @@ job body tells them apart, not the filename:
 | one `uses: pokerops/ansible-utils/.github/workflows/<name>.yml@master` line | upstream  | never       |
 | `runs-on:` + `steps:` calling `uses: pokerops/ansible-utils@master`         | this repo | edit freely |
 
-**Generated — `lint.yml`, `build.yml`, `version.yml`, `release.yml`, `renovate.yml`,
-and `.github/dependabot.yml`.** Each is a thin caller of a reusable workflow, so the
+**Generated — `lint.yml`, `build.yml`, `version.yml`, `release.yml`, and
+`renovate.yml`.** Each is a thin caller of a reusable workflow, so the
 behaviour is not in this repo to change: a local edit fixes nothing real and is erased
 by the next `just overwrite`. Change these in `pokerops/ansible-utils` instead. The one
 exception is the [`release.yml` permission](#release-workflow-permission--fix-on-sight).
-Dependabot raises weekly action-version PRs against them, reviewed and merged by hand.
-`renovate.yml` raises weekly role and collection tag PRs — see
+The schedule aside, what `renovate.yml` updates and how it groups PRs is a preset in
+`pokerops/ansible-utils`, so a change there reaches every repo without touching this one.
+It raises one weekly `Update github actions` PR, majors included, for every
+version-tagged action in this repo's workflows. Refs on `@master` are left alone, and so
+are `runs-on` images, service containers, and tool versions.
+It also raises weekly role and collection tag PRs — see
 [Role and collection dependencies](#role-and-collection-dependencies) — plus PRs for
 devbox packages pinned to a version in `devbox.json` and for `==` pins in a
 repository-local `pyproject.toml`. A devbox package left on `latest` is not touched;
@@ -300,7 +317,8 @@ This repo publishes the same artifact when a version tag is pushed, provided its
 Use the tag exactly as upstream spells it, `v` prefix included. The scheduled
 `renovate.yml` workflow bumps these `version:` fields in `requirements.yml`,
 `roles.yml`, and `galaxy.yml`. Minor and patch bumps from every ecosystem (roles and
-collections, devbox, python) arrive together as one `Update dependencies` PR, and each
+collections, devbox, python; not GitHub Actions) arrive together as
+one `Update dependencies` PR, and each
 major bump gets a PR of its own, `Update dependency <name> to v<major>`. It skips
 bare Galaxy names and `"*"` constraints, so a dependency left in that form is not
 updated at all. To trigger a run right away, use the workflow's _Run workflow_ button.
